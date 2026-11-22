@@ -1,5 +1,9 @@
 # My Router
 
+### ⬇️ [Dasturni yuklab olish — My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip)
+
+*macOS uchun tayyor dastur. Yuklab oling → oching → Applications papkasiga ko'chiring → birinchi marta o'ng tugma → Ochish (Open).*
+
 Uydagi **Huawei ONT routerni** (EG8145V5, HG8245 oilasi — optika/GPON orqali internet beradigan routerlar) Mac'dan boshqarish uchun dastur. Router saytiga kirmasdan hammasi bitta oynada.
 
 *A macOS app to manage a home Huawei ONT router (EG8145V5 / HG8245 family). Interface in Uzbek and English.*
