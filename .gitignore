@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+*.app/
+My Router.app/
+.swiftpm/
+dump/
+__pycache__/
+*.zip

@@ -1,0 +1,30 @@
+MY ROUTER — Huawei routerni Mac'dan boshqarish
+
+Qaysi routerlar bilan ishlaydi:
+  Huawei ONT routerlar (EG8145V5, HG8245 oilasi) — odatda optika (GPON) orqali internet beradigan routerlar.
+  Boshqa markadagi routerlarga ulana olmaydi.
+
+Talablar:
+  macOS 14 (Sonoma) yoki yangiroq. Apple Silicon (M1/M2/...) va Intel Mac'larda ishlaydi.
+  Mac shu routerning tarmog'ida (Wi-Fi yoki kabel) bo'lishi kerak.
+
+O'rnatish:
+  1. "My Router.app" ni Programs (Applications) papkasiga torting.
+  2. Birinchi marta ochganda macOS "noma'lum dasturchi" deb ogohlantiradi.
+     Ilovani ochib ko'ring, keyin: System Settings → Privacy & Security →
+     pastda "My Router was blocked..." yonidagi "Open Anyway" tugmasini bosing.
+  3. "Mahalliy tarmoqqa ulanish" so'ralsa — "Allow" bosing.
+
+Kirish:
+  Router manzili: odatda 192.168.100.1
+  Foydalanuvchi: odatda root (yoki router orqasidagi yorliqda yozilgan login)
+  Parol: routerning admin paroli. Parol faqat sizning Mac'ingizning Keychain'ida saqlanadi.
+
+Widget (ish stoli uchun, 3 xil uslub):
+  Ilovani kamida bir marta ochib, routerga kiring. So'ng ish stolida bo'sh joyga
+  o'ng tugma → "Edit Widgets" → ro'yxatdan "My Router" ni toping va kerakli uslubni
+  (Gradient kartalar, Katta raqam yoki Halqalar) ish stoliga torting.
+  Widget ma'lumotni ilovadan oladi: ilova yopiq bo'lsa, oxirgi ma'lumot ko'rinadi.
+
+Eslatma: ilova bilan bir vaqtda routerning veb-saytiga kirsangiz, ikkalasi bir-birini
+sessiyadan chiqarib yuborishi mumkin — ilova o'zi qayta ulanadi.
