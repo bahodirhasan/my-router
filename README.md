@@ -1,5 +1,7 @@
 # My Router
 
+**O'zbekcha** | [English](README.en.md)
+
 ### ⬇️ Mac: [My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip)
 
 *macOS uchun tayyor dastur. Yuklab oling → oching → Applications papkasiga ko'chiring → birinchi marta o'ng tugma → Ochish (Open).*
