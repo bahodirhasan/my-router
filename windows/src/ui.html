@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>My Router</title>
+<style>
+:root{color-scheme:light;--ink:#1B1B1B;--ink2:#5D5D5D;--ink3:#6E6E6E;--page:#F3F3F3;--card:#FBFBFB;--hover:#E9E9E9;--line:rgba(0,0,0,.09);--accent:#005FB8;--onaccent:#fff;--link:#005FB8;--good:#0F7B0F;--warn:#9D5D00;--bad:#C42B1C;--warnbg:#FFF4CE;--warnline:#E3D08A}
+:root.dark{color-scheme:dark;--ink:#FFF;--ink2:#C5C5C5;--ink3:#9E9E9E;--page:#202020;--card:#2B2B2B;--hover:#383838;--line:rgba(255,255,255,.09);--accent:#4CC2FF;--onaccent:#000;--link:#99EBFF;--good:#6CCB5F;--warn:#FCE100;--bad:#FF99A4;--warnbg:#433519;--warnline:#5F4C22}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--ink);background:var(--page);user-select:none;cursor:default}
+h1,h2,h3,p{margin:0}
+.num,h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.i{font:16px/1 "Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;flex:none;display:block}
+.sel{user-select:text;cursor:text}
+#app{height:100%}
+.shell{display:grid;grid-template-columns:232px 1fr;height:100%}
+nav{padding:16px 12px;display:flex;flex-direction:column;gap:4px;min-height:0}
+.who{padding:4px 12px 16px;min-width:0}
+.who b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who span{color:var(--ink2);font-size:12px}
+nav button{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:4px;width:100%;position:relative}
+nav button:hover{background:var(--hover)}
+nav button[aria-current]{background:var(--hover)}
+nav button[aria-current]::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+nav button em{margin-left:auto;font-style:normal;font-weight:400;color:var(--ink2);font-variant-numeric:tabular-nums}
+.foot{margin-top:auto;display:flex;align-items:center;gap:12px;padding:12px;font-size:12px}
+.foot b{display:block;font-weight:600}.foot span{color:var(--ink2)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--ink3);flex:none}
+.dot.on{background:var(--good)}.dot.off{background:var(--bad)}
+main{overflow:auto;padding:24px;min-width:0}
+.col{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.head{display:flex;align-items:center;gap:16px;min-height:40px}
+.head h1{font-size:28px;font-weight:600;line-height:1.3}.head p{color:var(--ink2)}
+.head .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:6px 12px;border-radius:4px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+.btn:hover{background:var(--hover)}.btn:disabled{opacity:.55;cursor:default}
+.btn.main{background:var(--accent);color:var(--onaccent);box-shadow:none}.btn.main:hover:enabled{background:var(--accent);opacity:.9}
+.btn.bad{color:var(--bad)}
+.hero h1{font-size:28px;line-height:1.3;font-weight:600}
+.hero.off h1{color:var(--bad)}
+.hero p{color:var(--ink2)}
+.hero button{color:var(--link)}.hero button:hover{text-decoration:underline}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);padding:16px}
+.card h3{font-size:14px;font-weight:600;display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.metric .num{font-size:28px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.metric .num small{font-size:14px;color:var(--ink2);font-weight:400;margin-left:4px}
+.metric p{color:var(--ink2)}.metric .n{font-size:12px}
+.metric .n.warnc{color:var(--warn)}.metric .n.badc{color:var(--bad)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 24px;margin:0}
+dt{color:var(--ink2)}dd{margin:0;overflow-wrap:anywhere}
+.warn{background:var(--warnbg);box-shadow:inset 0 0 0 1px var(--warnline);display:flex;gap:16px}
+.warn>.i{color:var(--warn);margin-top:2px}
+.warn h3{margin-bottom:4px}
+.warn p{color:var(--ink2)}
+.rows{padding:0;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:60px}
+.row+.row{border-top:1px solid var(--line)}
+.row>div{min-width:0;flex:1}
+.row b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.row span.s{color:var(--ink2);font-size:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t{flex:none;text-align:right;color:var(--ink2);font-size:12px}
+.row>.k{color:var(--ink2)}.row.dim .k,.row.dim b{color:var(--ink3)}
+.chip{font-size:12px;padding:1px 8px;border-radius:4px;background:var(--hover);color:var(--ink2);white-space:nowrap}
+.chip.me{color:var(--link)}.chip.bl{color:var(--bad)}
+.star{color:var(--ink3);padding:8px;border-radius:4px}.star:hover{background:var(--hover)}
+.star.on{color:var(--accent)}
+.col .col{width:100%;margin:0}
+.group{font-size:13px;font-weight:600;color:var(--ink2);margin:8px 0 -8px 4px}
+.tools{display:flex;gap:12px;align-items:center}
+input[type=text],input[type=password],input[type=search],select{background:var(--card);border:1px solid var(--line);border-bottom-color:var(--ink3);border-radius:4px;padding:6px 12px;width:100%;user-select:text}
+.tools input[type=search]{flex:1}
+label.ck{display:flex;gap:8px;align-items:center;white-space:nowrap}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.net{display:flex;gap:24px;align-items:flex-start}.net>div:first-child{flex:1;min-width:0}
+.net h3{flex-wrap:wrap}
+.qr{width:136px;flex:none;text-align:center;color:var(--ink2);font-size:12px}
+.qr svg{width:136px;height:136px;background:#fff;border-radius:4px;padding:10px;display:block;margin-bottom:6px}
+.pw{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pw button{color:var(--link)}.pw button:hover{text-decoration:underline}
+.mono{font-family:"Cascadia Mono",Consolas,monospace}
+.empty{text-align:center;padding:40px 16px;color:var(--ink2)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.set{display:flex;align-items:center;gap:16px}.set>div{flex:1}.set p{color:var(--ink2);font-size:12px}.set+.set{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.set select{width:180px}
+.login{min-height:100%;display:grid;place-items:center;padding:32px}
+.login form{width:400px;display:flex;flex-direction:column;gap:16px}
+.login h1{font-size:28px;font-weight:600;line-height:1.3}
+.login p{color:var(--ink2)}
+.login label{display:block}.login label span{display:block;font-weight:600;margin-bottom:4px}
+.login .acts{display:flex;gap:12px}.login .acts .main{flex:1}
+.err{color:var(--bad);font-weight:600}
+.login p.err{color:var(--bad)}
+.chart{display:block;width:100%;height:140px}
+.chart text{fill:var(--ink2);font-size:11px}
+dialog{border:0;border-radius:8px;padding:24px;width:460px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 24px 64px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{display:flex;flex-direction:column;gap:16px}
+dialog h2{font-size:20px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}dialog p{color:var(--ink2);overflow-wrap:anywhere}dialog p.err{color:var(--bad)}
+dialog label.f>span{display:block;font-weight:600;margin-bottom:4px}
+dialog label.f small{display:block;color:var(--ink2);font-size:12px;margin-top:4px}
+dialog .acts{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+dialog input,dialog select{background:var(--page)!important}
+.note{background:var(--warnbg);box-shadow:inset 0 0 0 1px var(--warnline);border-radius:4px;padding:10px 12px;color:var(--ink)!important}
+.btn.danger{background:#C42B1C;color:#fff;box-shadow:none}.btn.danger:hover:enabled{background:#A32115}
+.btn.small{padding:4px 10px}
+.acts2{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:4px;max-width:calc(100vw - 48px)}
+#toast:empty{display:none}
+@media (max-width:940px){.two{grid-template-columns:1fr}.hero h1{font-size:36px}}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast" role="status"></div>
+<script>
+'use strict';
+// ---- Talking to the program -------------------------------------------------
+let nextId=1; const waiting=new Map();
+function call(cmd,args={}){return new Promise((ok,no)=>{const id=nextId++;waiting.set(id,[ok,no]);window.ipc.postMessage(JSON.stringify({id,cmd,args}))})}
+function reply(m){const w=waiting.get(m.id);waiting.delete(m.id);if(w)m.error?w[1](m.error):w[0](m.data)}
+
+// ---- State ------------------------------------------------------------------
+const S={systemLang:'en',settings:{lang:'system',theme:'system',routers:[],favorites:[],current:''},phase:'start',retry:'',section:'status',live:null,rest:null,error:'',history:[],busy:false,adding:false,search:'',offline:true,picked:null,shown:new Set(),qr:{}};
+const lang=()=>S.settings.lang==='system'?S.systemLang:S.settings.lang;
+const tr=(uz,en)=>lang()==='en'?en:uz;
+const current=()=>S.settings.routers.find(r=>r.id===S.settings.current)||S.settings.routers[0];
+const errors=k=>({
+  unreachable:tr('Routerga ulanib bo‘lmadi. Kompyuter shu router tarmog‘iga ulanganmi?','Can’t reach the router. Is this computer on its network?'),
+  login:tr('Router kirishga ruxsat bermadi: parol xato yoki boshqa joyda ham kirilgan.','The router refused: wrong password, or someone else is signed in.'),
+  signedout:tr('Routerga qayta kirish kerak.','Please sign in to the router again.'),
+  address:tr('Manzil uy tarmog‘iniki emas. Masalan: 192.168.100.1','That is not a home network address. Example: 192.168.100.1')
+  ,token:tr('Routerning sahifasi kutilganidek emas, shuning uchun hech narsa yuborilmadi.','The router’s page was not as expected, so nothing was sent.'),
+  own:tr('Bu siz ishlatayotgan kompyuter. Uni bloklasangiz, routerga kira olmay qolasiz.','This is the computer you are using. Blocking it would cut you off from the router.'),
+  ownnet:tr('Shu kompyuter routerga faqat shu tarmoq orqali ulangan. Uni o‘chirsangiz, routerga kira olmay qolasiz. Avval kabel ulang yoki boshqa Wi-Fi’ga o‘ting.','This computer reaches the router only through this network. Turning it off would cut you off. Plug in a cable or join the other Wi-Fi first.'),
+  allowlist:tr('Routerda “faqat ro‘yxatdagilarga ruxsat” rejimi yoqilgan. Dastur unga tegmaydi, chunki hamma uzilib qolishi mumkin. Uni router saytida o‘zgartiring.','The router only lets in devices on its list. The app leaves that alone, because changing it could cut everyone off. Change it on the router’s site.'),
+  oldentries:tr('Routerning o‘chirilgan bloklash ro‘yxatida boshqa qurilmalar bor. Hozir yoqilsa, ular ham bloklanadi. Avval router saytida o‘sha ro‘yxatni tozalang.','The router’s block list is off but holds other devices. Turning it on would block them too. Clear that list on the router’s site first.'),
+  gone:tr('Router buni endi ko‘rsatmayapti. Ma’lumotni yangilab, qayta urinib ko‘ring.','The router no longer lists this. Refresh and try again.'),
+  notsaved:tr('Router javob berdi, lekin o‘zgarish saqlangani ko‘rinmadi. Yangilab tekshiring.','The router answered, but the change does not show. Refresh to check.'),
+  noroom:tr('Router yangi tarmoq qo‘shmadi. Tarmoqlar soni chegaraga yetgan bo‘lishi mumkin.','The router did not add a network. It may have reached its limit.'),
+  invalid:tr('Nom 1–32 belgi, parol 8–63 ta lotin harfi, raqam yoki belgi bo‘lishi kerak.','The name needs 1–32 characters, the password 8–63 plain letters, digits or symbols.')
+}[k]||tr('Router xato qaytardi: ','The router returned an error: ')+k.replace('http','HTTP '));
+
+// ---- Small helpers ----------------------------------------------------------
+// Text always goes in as text, never as HTML: device and network names come from strangers.
+function h(tag,props,...kids){const [t,...cls]=tag.split('.');const e=document.createElement(t||'div');if(cls.length)e.className=cls.join(' ');
+  for(const[k,v]of Object.entries(props||{})){if(v==null||v===false)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className+=' '+v;else if(k==='value')e.value=v;else if(k==='checked')e.checked=v;else if(k==='style')e.style.cssText=v;else e.setAttribute(k,v===true?'':v)}
+  e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
+function s(tag,props,...kids){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(props||{}))e.setAttribute(k,v);e.append(...kids);return e}
+// Windows' own icon font.
+const ICON={status:0xE9D9,devices:0xE772,wifi:0xE701,blocked:0xE733,system:0xE713,phone:0xE8EA,computer:0xE977,tablet:0xE70A,tv:0xE7F4,watch:0xE916,home:0xE80F,speaker:0xE7F5,printer:0xE749,camera:0xE714,game:0xE7FC,cable:0xE839,refresh:0xE72C,pen:0xE70F,star:0xE734,starOn:0xE735,warn:0xE7BA};
+const icon=n=>h('span.i',{'aria-hidden':'true'},String.fromCharCode(ICON[n]));
+const dash=v=>v||'—';
+function duration(x){const d=Math.floor(x/86400),H=Math.floor(x%86400/3600),m=Math.floor(x%3600/60);return d?tr(`${d} kun ${H} soat`,`${d} d ${H} h`):H?tr(`${H} soat ${m} daqiqa`,`${H} h ${m} min`):tr(`${m} daqiqa`,`${m} min`)}
+function ago(t){const x=Math.max(0,Date.now()/1000-t);return x<60?tr('hozirgina','just now'):x<3600?tr(`${Math.floor(x/60)} daqiqa oldin`,`${Math.floor(x/60)} min ago`):x<86400?tr(`${Math.floor(x/3600)} soat oldin`,`${Math.floor(x/3600)} h ago`):tr(`${Math.floor(x/86400)} kun oldin`,`${Math.floor(x/86400)} d ago`)}
+const clock=t=>{const d=new Date(t*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const real=x=>x&&x!=='--'?x:'';
+const name=d=>real(d.alias)||real(d.hostName)||d.mac.toUpperCase();
+const isMe=d=>S.live.links.some(l=>l.ip===d.ip);
+function kind(d){const n=(d.alias+' '+d.hostName).toLowerCase(),has=(...w)=>w.some(x=>n.includes(x));
+  if(has('iphone'))return['phone','iPhone'];if(has('ipad','tab'))return['tablet',tr('Planshet','Tablet')];
+  if(has('macbook','laptop','notebook','-pc','desktop','windows','imac','mac'))return['computer',tr('Kompyuter','Computer')];
+  if(has('watch'))return['watch',tr('Soat','Watch')];if(has('tv','webos','bravia'))return['tv',tr('Televizor','TV')];
+  if(has('laundry','wash','fridge','refrig','conditioner','vacuum','robot','roborock'))return['home',tr('Maishiy texnika','Appliance')];
+  if(has('yandex','station','alisa','speaker','echo','homepod'))return['speaker',tr('Kolonka','Speaker')];if(has('printer','epson','canon'))return['printer','Printer'];
+  if(has('cam','ipc','ezviz','hikvision','imou'))return['camera',tr('Kamera','Camera')];if(has('playstation','ps4','ps5','xbox','nintendo'))return['game',tr('O‘yin konsoli','Game console')];
+  if(has('android','galaxy','samsung','redmi','xiaomi','poco','huawei','honor','oppo','vivo','realme','pixel','phone'))return['phone',tr('Telefon','Phone')];
+  return[d.wifi?'wifi':'cable',tr('Qurilma','Device')]}
+const wlan=d=>S.rest&&S.rest.wlans.find(w=>'SSID'+w.instance===d.port);
+const port=d=>{if(!d.wifi)return tr('kabel','cable')+(d.port?' · '+d.port:'');const w=wlan(d);return w?w.ssid+' · '+w.band:'Wi-Fi'};
+const blockedMacs=()=>new Set((S.rest?S.rest.blocked:[]).map(b=>b.mac));
+
+// ---- Loading ----------------------------------------------------------------
+function failed(k){S.error=k;if(k==='login'||k==='signedout'){S.phase='login';S.retry=S.settings.current}draw()}
+/// Signs in with the saved password.
+const resume=id=>{S.retry=id;return enter(()=>call('resume',{id}))};
+async function loadLive(){if(S.phase!=='ready'||S.busy)return;S.busy=true;const id=S.settings.current;try{const l=await call('live');if(id!==S.settings.current)return;S.live=l;S.error='';S.history.push([l.time,l.devices.filter(d=>d.online).length]);if(S.history.length>90)S.history.shift()}catch(k){if(S.phase==='ready')return failed(k)}finally{S.busy=false}if(S.phase==='ready')draw()}
+async function loadAll(){while(S.busy)await new Promise(r=>setTimeout(r,100));await loadLive();if(S.phase!=='ready'||S.error)return;const id=S.settings.current;try{const r=await call('rest');if(id!==S.settings.current)return;S.rest=r;draw()}catch(k){failed(k)}}
+async function enter(job){const before=S.settings.current;S.error='';const was=S.phase,again=S.live;S.phase='connecting';draw();
+  try{const st=await job();S.settings=st.settings;if(before!==S.settings.current||!again){S.live=S.rest=null;S.history=[];S.qr={};S.shown.clear()}S.phase='ready';S.adding=false;draw();loadAll()}
+  catch(k){const st=await call('state');S.settings=st.settings;S.phase=st.connected&&!S.adding?'ready':'login';S.error=k;draw()}}
+async function set(key,value){S.settings=(await call('set',{key,value})).settings;look();draw()}
+const darkMq=matchMedia('(prefers-color-scheme: dark)');
+function look(){const t=S.settings.theme;document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&darkMq.matches));document.documentElement.lang=lang()}
+darkMq.addEventListener('change',look);
+
+// ---- Changing the router ----------------------------------------------------
+let toastTimer;function toast(t){const e=document.getElementById('toast');e.textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.textContent='',5000)}
+/// A dialog that stays open until the router has confirmed the change.
+function ask({title,body=[],ok,danger,ready=()=>true,run,done}){
+  const err=h('p.err',{role:'alert'}),yes=h('button.btn',{type:'submit',class:danger?'danger':'main'},ok),no=h('button.btn',{type:'button',onclick:()=>shut()},tr('Bekor qilish','Cancel'));let busy=false;
+  const shut=()=>{d.close();d.remove()};const check=()=>{yes.disabled=busy||!ready()};
+  const d=h('dialog',{'aria-label':title,oninput:check,onchange:check,oncancel:e=>{if(busy)e.preventDefault()},onclose:()=>d.remove()},h('form',{onsubmit:async e=>{e.preventDefault();if(busy||!ready())return;
+    busy=true;check();no.disabled=true;err.textContent='';yes.textContent=tr('Bajarilmoqda…','Working…');
+    try{await run();busy=false;shut();toast(done);loadAll()}
+    catch(k){busy=false;no.disabled=false;yes.textContent=ok;check();if(k==='login'||k==='signedout'){shut();failed(k)}else{err.textContent=k==='unreachable'?tr('Router javob bermay qoldi. Wi-Fi qayta ishga tushayotgan bo‘lishi mumkin. Bir daqiqadan keyin F5 bosib, o‘zgarganini tekshiring.','The router stopped answering. Its Wi-Fi may be restarting. Wait a minute, press F5 and check the result.'):errors(k);if(k!=='unreachable')loadAll()}}}},
+    h('h2',null,title),...body,err,h('div.acts',null,no,yes)));
+  document.body.append(d);check();d.showModal();const f=d.querySelector('input,select');if(danger)no.focus();else if(f){f.focus();if(f.select)f.select()}return d}
+const field=(label,input,hint)=>h('label.f',null,h('span',null,label),input,hint&&h('small',null,hint));
+const pick=(v,opts)=>h('select',null,...opts.map(([x,t])=>h('option',{value:String(x),selected:String(x)===String(v)},t)));
+const bytes=x=>new TextEncoder().encode(x).length;
+const goodName=x=>x.trim()&&bytes(x)<=32,goodPass=x=>/^[ -~]{8,63}$/.test(x);
+const note=t=>h('p.note',null,t);
+const onWifiOnly=()=>S.live&&S.live.links.length&&!S.live.links.some(l=>l.cable);
+const bandNote=b=>note(tr(`${b} Wi-Fi bir daqiqacha uziladi: undagi hamma qurilma, uy tarmog‘idagilar ham, qayta ulanadi.`,`${b} Wi-Fi drops for about a minute: every device on it, your home network included, will reconnect.`));
+const cutNote=()=>note(tr('Shu tarmoqdagi qurilmalar uziladi va qayta ulanadi.','Devices on this network will drop and reconnect.')+(onWifiOnly()?tr(' Shu kompyuter ham faqat Wi-Fi’da, u ham uzilishi mumkin.',' This computer is only on Wi-Fi, so it may drop too.'):''));
+function renameDevice(d){const i=h('input',{type:'text',maxlength:31,value:real(d.alias)||real(d.hostName)});
+  ask({title:tr('Qurilmaga nom berish','Name this device'),body:[field(tr('Nom','Name'),i,tr('Nom routerda saqlanadi. Bo‘sh qoldirsangiz, asl nomi qaytadi.','The name is kept on the router. Leave it empty to restore the original.'))],ok:tr('Saqlash','Save'),run:()=>call('rename',{mac:d.mac,name:i.value}),done:tr('Nom saqlandi.','Name saved.')})}
+function blockDevices(list){const one=list.length===1,t=one?tr(`“${name(list[0])}” bloklansinmi?`,`Block “${name(list[0])}”?`):tr(`${list.length} ta qurilma bloklansinmi?`,`Block ${list.length} devices?`),left=[...list];
+  ask({title:t,danger:true,ok:tr('Bloklash','Block'),body:[!one&&h('p',null,list.map(name).join(', ')),h('p',null,tr('U uy tarmog‘iga va internetga ulana olmaydi. Keyin “Bloklanganlar” bo‘limida qaytarish mumkin.','It won’t be able to join your network or the internet. You can undo this later under “Blocked”.'))].filter(Boolean),
+    run:async()=>{while(left.length){await call('block',{mac:left[0].mac,name:name(left[0])});left.shift()}S.picked=null},done:one?tr('Qurilma bloklandi.','Device blocked.'):tr('Qurilmalar bloklandi.','Devices blocked.')})}
+function unblock(b,n){ask({title:tr(`“${n}” blokdan chiqarilsinmi?`,`Unblock “${n}”?`),ok:tr('Blokdan chiqarish','Unblock'),run:()=>call('unblock',{mac:b.mac,wifi:b.wifi}),done:tr('Blokdan chiqarildi.','Unblocked.')})}
+function editWlan(w){const n=h('input',{type:'text',value:w.ssid}),p=h('input',{type:'password',value:w.password,autocomplete:'off'}),on=h('input',{type:'checkbox',checked:w.enabled}),vis=h('input',{type:'checkbox',checked:w.advertised}),m=h('input',{type:'number',min:1,max:32,value:w.maxClients,style:'width:100px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 12px'});
+  const show=h('input',{type:'checkbox',onchange:e=>{p.type=e.target.checked?'text':'password'}}),max=()=>+m.value,same=()=>n.value===w.ssid&&p.value===w.password&&on.checked===w.enabled&&vis.checked===w.advertised&&max()===w.maxClients;
+  ask({title:tr(`“${w.ssid}” sozlamalari`,`“${w.ssid}” settings`),ok:tr('Saqlash','Save'),ready:()=>goodName(n.value)&&goodPass(p.value)&&max()>=1&&max()<=32&&!same(),
+    body:[field(tr('Tarmoq nomi','Network name'),n),field(tr('Parol','Password'),p,tr('8–63 ta lotin harfi, raqam yoki belgi','8–63 plain letters, digits or symbols')),h('label.ck',null,show,tr('Parolni ko‘rsatish','Show the password')),h('label.ck',null,on,tr('Tarmoq yoqilgan','Network is on')),h('label.ck',null,vis,tr('Tarmoqlar ro‘yxatida ko‘rinsin','Show in network lists')),field(tr('Ko‘pi bilan nechta qurilma','Most devices at once'),m),
+      w.security!=='11i'&&w.security!=='WPA2'&&note(tr('Saqlansa, himoya WPA2 ga o‘tadi.','Saving switches the security to WPA2.')),cutNote()].filter(Boolean),
+    run:()=>call('wlan',{instance:w.instance,old:w.ssid,ssid:n.value,password:p.value,enabled:on.checked,advertised:vis.checked,max:max()}),done:tr('Tarmoq saqlandi.','Network saved.')})}
+function addGuest(){const abc='abcdefghjkmnpqrstuvwxyz23456789',rnd=[];while(rnd.length<10){const b=crypto.getRandomValues(new Uint8Array(1))[0];if(b<abc.length*8)rnd.push(abc[b%abc.length])}
+  const n=h('input',{type:'text',value:tr('Mehmonlar','Guests')}),p=h('input',{type:'text',value:rnd.join(''),class:'mono'}),b=pick('2',[['2',tr('2.4 GHz (uzoqqa yetadi)','2.4 GHz (longer range)')],['5',tr('5 GHz (tezroq)','5 GHz (faster)')]]),m=pick(5,[1,2,3,5,8,10,16,32].map(x=>[x,String(x)]));
+  ask({title:tr('Mehmon tarmog‘i yaratish','Create a guest network'),ok:tr('Yaratish','Create'),ready:()=>goodName(n.value)&&goodPass(p.value),body:[h('p',null,tr('Mehmonlar alohida nom va parol bilan ulanadi, uy Wi-Fi parolingizni bilmaydi.','Guests join with their own name and password and never learn your home one.')),field(tr('Tarmoq nomi','Network name'),n),field(tr('Parol','Password'),p),field(tr('Diapazon','Band'),b),field(tr('Ko‘pi bilan nechta qurilma','Most devices at once'),m),bandNote(tr('Tanlangan diapazondagi','The chosen band’s'))],
+    run:()=>call('guest',{ssid:n.value,password:p.value,five:b.value==='5',max:+m.value}),done:tr('Mehmon tarmog‘i yaratildi.','Guest network created.')})}
+function deleteWlan(w){ask({title:tr(`“${w.ssid}” o‘chirib tashlansinmi?`,`Delete “${w.ssid}”?`),danger:true,ok:tr('O‘chirib tashlash','Delete'),body:[h('p',null,tr('Unga ulangan qurilmalar uziladi. Tarmoqni keyin yangidan yaratish mumkin.','Devices on it will drop. You can create the network again later.')),bandNote(w.band)],run:()=>call('delwlan',{instance:w.instance,ssid:w.ssid}),done:tr('Tarmoq o‘chirildi.','Network deleted.')})}
+function editRadio(r){const five=r.band==='5 GHz',withNow=(o,v)=>o.some(x=>x[0]===v)?o:[...o,[v,String(v)]];
+  const c=pick(r.channel,withNow([[0,tr('Avtomatik','Automatic')],...(five?[36,40,44,48,149,153,157,161,165]:[1,2,3,4,5,6,7,8,9,10,11,12,13]).map(x=>[x,String(x)])],r.channel)),w=pick(r.width,withNow(five?[[1,'20 MHz'],[2,'40 MHz'],[3,'80 MHz']]:[[0,tr('Avto 20/40 MHz','Auto 20/40 MHz')],[1,'20 MHz'],[2,'40 MHz']],r.width)),pw=pick(r.power,withNow([100,80,60,40,20].map(x=>[x,x+'%']),r.power)),md=pick(r.mode,withNow(five?[['11ac','802.11a/n/ac'],['11na','802.11a/n'],['11a','802.11a']]:[['11bgn','802.11b/g/n'],['11gn','802.11g/n'],['11n','802.11n']],r.mode));
+  ask({title:tr(`${r.band} kanali va signali`,`${r.band} channel and power`),ok:tr('Saqlash','Save'),ready:()=>+c.value!==r.channel||+w.value!==r.width||+pw.value!==r.power||md.value!==r.mode,body:[field(tr('Kanal','Channel'),c),field(tr('Kanal kengligi','Channel width'),w),field(tr('Signal kuchi','Signal power'),pw),field(tr('Standart','Mode'),md),cutNote()],
+    run:()=>call('radio',{five,mode:md.value,channel:+c.value,power:+pw.value,width:+w.value}),done:tr('Sozlamalar saqlandi.','Settings saved.')})}
+
+// ---- Screens ----------------------------------------------------------------
+const SECTIONS=()=>[['status',tr('Holat','Status')],['devices',tr('Qurilmalar','Devices')],['wifi','Wi-Fi'],['blocked',tr('Bloklanganlar','Blocked')],['system',tr('Tizim','System')]];
+const go=x=>{S.section=x;S.picked=null;draw();document.querySelector('main').scrollTop=0};
+const head=(title,sub,...right)=>h('div.head',null,h('div',null,h('h1',null,title),sub&&h('p',null,sub)),h('div.r',null,...right));
+const facts=rows=>h('dl',null,...rows.flatMap(([k,v])=>[h('dt',null,k),h('dd.sel',null,dash(v))]));
+const loading=()=>h('div.card.empty',{role:'status'},tr('Yuklanmoqda…','Loading…'));
+const speed=m=>!m?'—':m>=1000?(m/1000).toLocaleString(lang()==='en'?'en':'ru',{maximumFractionDigits:1})+tr(' Gbit/s',' Gbit/s'):m+' Mbit/s';
+
+function statusScreen(){const l=S.live,on=l&&l.wan.connected,out=[];
+  const n=l?l.devices.filter(d=>d.online).length:0;
+  out.push(h('div.card.hero',{class:l?(on?'on':'off'):''},h('div',null,h('h1',null,!l?tr('Yuklanmoqda…','Loading…'):on?tr('Internet bor','Internet is on'):tr('Internet yo‘q','Internet is off')),
+    l&&h('button',{onclick:()=>go('devices')},tr(`${n} ta qurilma ulangan`,`${n} devices connected`)),
+    l&&h('p',null,on?(l.wan.uptime?tr(`${duration(l.wan.uptime)} uzilmasdan ishlayapti`,`Running without a drop for ${duration(l.wan.uptime)}`):''):tr('Router provayderga ulana olmayapti','The router can’t reach your provider')))));
+  if(!l)return out;
+  const slow=l.links.find(x=>x.cable&&x.mbps&&x.mbps<=100);
+  if(slow){const other=l.links.find(x=>!x.cable);out.push(h('div.card.warn',null,icon('warn'),h('div',null,h('h3',null,tr(`Kabel sekin ulangan: ${slow.mbps} Mbit/s`,`The cable is joined at a slow speed: ${slow.mbps} Mbit/s`)),
+    h('p',null,tr('Yaxshi kabel 1 Gbit/s beradi. Uni ikkala tomondan qayta tiqing yoki routerning boshqa portiga ulang. O‘zgarmasa, kabelni almashtiring: Cat5e yoki Cat6, 8 simli.','A good cable gives 1 Gbit/s. Replug both ends or try another port on the router. If nothing changes, replace the cable with an 8-wire Cat5e or Cat6 one.')+(slow.used&&other?tr(' Hozir internet shu kabel orqali kelyapti.',' Your internet is using this cable now.'):'')))))}
+  const rx=parseFloat(l.optic.rx),lvl=isNaN(rx)?0:rx>-8?1:rx>=-25?2:rx>=-27?3:4,temp=parseFloat(l.optic.temperature);
+  const q=[tr('noma’lum','unknown'),tr('juda kuchli','very strong'),tr('yaxshi','good'),tr('chegarada','borderline'),tr('yomon','poor')][lvl];
+  const metric=(t,v,u,note,c)=>h('div.card.metric',null,h('p',null,t),h('div.num',null,v,h('small',null,u)),h('p.n',{class:c},note));
+  out.push(h('div.two',null,
+    metric(tr('Optik signal','Optical signal'),isNaN(rx)?'—':rx.toFixed(1).replace('-','−'),'dBm',q+tr(' · me’yor −8…−27',' · normal −8…−27'),lvl===4?'badc':lvl===3||lvl===1?'warnc':''),
+    metric(tr('Harorat','Temperature'),isNaN(temp)?'—':String(temp),'°C',tr('optik modul · 70° gacha me’yor','optical module · normal up to 70°'),temp>70?'badc':'')));
+  out.push(h('div.card',null,h('h3',null,tr('Onlayn qurilmalar soni','Devices online')),S.history.length<2?h('p',{style:'color:var(--ink2)'},tr('Grafik bir daqiqada paydo bo‘ladi. Dastur routerni har 20 soniyada tekshiradi.','The chart appears within a minute. The router is checked every 20 seconds.')):chart()));
+  out.push(h('div.two',null,
+    h('div.card',null,h('h3',null,tr('Shu kompyuter','This computer')),facts(l.links.length?l.links.map(x=>[x.cable?tr('Kabel','Cable'):'Wi-Fi',speed(x.mbps)+(x.used&&l.links.length>1?tr(' · internet shundan',' · used for internet'):'')]):[[tr('Ulanish','Connection'),'']])),
+    h('div.card',null,h('h3',null,tr('Internet ulanishi','Internet connection')),facts([[tr('Ulanish','Connection'),l.wan.name],[tr('Tashqi IP','Public IP'),l.wan.ip],[tr('Shlyuz','Gateway'),l.wan.gateway]])),
+    h('div.card',null,h('h3',null,tr('Optik liniya','Optical line')),facts([[tr('Holat','Status'),l.optic.status],[tr('Qabul (RX)','Receive (RX)'),l.optic.rx&&l.optic.rx+' dBm'],[tr('Uzatish (TX)','Transmit (TX)'),l.optic.tx&&l.optic.tx+' dBm'],[tr('Kuchlanish','Voltage'),l.optic.voltage&&l.optic.voltage+' mV']])),
+    S.rest&&h('div.card',null,h('h3',null,'Router'),facts([['Model',S.rest.info.model],[tr('Dasturiy ta’minot','Firmware'),S.rest.info.software],[tr('Apparat','Hardware'),S.rest.info.hardware],[tr('Seriya raqami','Serial number'),S.rest.info.serial]]))));
+  return out}
+function chart(){const H=S.history,W=880,T=12,B=116,L=28,max=Math.max(5,...H.map(p=>p[1]))+1,t0=H[0][0],t1=H[H.length-1][0],x=t=>L+(W-L-70)*(t-t0)/Math.max(1,t1-t0),y=n=>B-(B-T)*n/max;
+  const pts=H.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)),last=H[H.length-1],g=s('svg',{class:'chart',viewBox:`0 0 ${W} 140`,role:'img','aria-label':tr(`Hozir ${last[1]} ta qurilma onlayn`,`${last[1]} devices online now`)});
+  for(const n of[0,Math.round(max/2),max])g.append(s('line',{x1:L,x2:W,y1:y(n),y2:y(n),stroke:'var(--line)'}),s('text',{x:0,y:y(n)+4},String(n)));
+  g.append(s('path',{d:`M${pts.join('L')}L${x(t1)} ${B}L${x(t0)} ${B}Z`,fill:'var(--accent)','fill-opacity':'.12'}),s('path',{d:'M'+pts.join('L'),fill:'none',stroke:'var(--accent)','stroke-width':2,'stroke-linejoin':'round'}),s('circle',{cx:x(t1),cy:y(last[1]),r:5,fill:'var(--accent)'}),
+    s('text',{x:x(t1)+10,y:y(last[1])+4},tr(last[1]+' hozir',last[1]+' now')),s('text',{x:L,y:136},clock(t0)),s('text',{x:x(t1),y:136,'text-anchor':'end'},clock(t1)));return g}
+
+function deviceRows(){const q=S.search.trim().toLowerCase(),fav=new Set(S.settings.favorites),bl=blockedMacs();
+  const list=S.live.devices.filter(d=>(S.offline||d.online)&&(!q||[name(d),d.hostName,d.ip,d.mac].some(x=>x.toLowerCase().includes(q)))).sort((a,b)=>b.online-a.online||name(a).localeCompare(name(b)));
+  const row=d=>{const[ic,label]=kind(d),n=name(d);let when='';
+    if(d.online){const p=d.connectedTime.split(':').map(Number);if(p.length===2&&p.every(x=>!isNaN(x)))when=tr('ulangan: ','connected: ')+duration(p[0]*3600+p[1]*60)}else if(S.live.lastSeen[d.mac])when=tr('oxirgi marta ','last seen ')+ago(S.live.lastSeen[d.mac]);
+    const can=!isMe(d)&&!bl.has(d.mac);
+    return h('div.row',{class:d.online?'':'dim'},S.picked&&h('input',{type:'checkbox','data-k':'pick'+d.mac,'aria-label':n,disabled:!can,checked:S.picked.has(d.mac),onchange:e=>{e.target.checked?S.picked.add(d.mac):S.picked.delete(d.mac);draw()}}),h('span.k',{title:label},icon(ic)),h('div',null,h('b.sel',null,n),h('span.s.sel',null,[d.ip,port(d),d.mac.toUpperCase()].filter(x=>x&&x!==n).join(' · '))),
+      isMe(d)&&h('span.chip.me',null,tr('shu kompyuter','this computer')),bl.has(d.mac)&&h('span.chip.bl',null,tr('bloklangan','blocked')),h('span.t',null,when),
+      h('button.star',{class:fav.has(d.mac)?'on':'','aria-pressed':String(fav.has(d.mac)),'aria-label':tr('Saralangan: ','Favourite: ')+n,title:tr('Saralanganlar','Favourites'),'data-k':'star'+d.mac,onclick:()=>set('favorite',d.mac)},icon(fav.has(d.mac)?'starOn':'star')),
+      !S.picked&&h('button.star',{'aria-label':tr('Nom berish: ','Rename: ')+n,title:tr('Nom berish','Rename'),'data-k':'ren'+d.mac,onclick:()=>renameDevice(d)},icon('pen')),!S.picked&&h('button.star',{disabled:!can,style:can?'':'visibility:hidden','aria-label':tr('Bloklash: ','Block: ')+n,title:tr('Bloklash','Block'),'data-k':'blk'+d.mac,onclick:()=>blockDevices([d])},icon('blocked')))};
+  const groups=[[tr('Saralanganlar','Favourites'),list.filter(d=>fav.has(d.mac))],[tr('Onlayn','Online'),list.filter(d=>!fav.has(d.mac)&&d.online)],[tr('Oflayn','Offline'),list.filter(d=>!fav.has(d.mac)&&!d.online)]].filter(g=>g[1].length);
+  if(!groups.length)return[h('div.card.empty',null,h('b',null,tr('Hech narsa topilmadi','Nothing found')),q?tr('Boshqa nom, IP yoki MAC bilan qidiring.','Try another name, IP or MAC.'):tr('Routerda qurilma ko‘rinmayapti.','The router lists no devices.'))];
+  return groups.flatMap(([t,l])=>[h('h2.group',null,`${t} · ${l.length}`),h('div.card.rows',null,...l.map(row))])}
+function devicesScreen(){if(!S.live)return[head(tr('Qurilmalar','Devices')),loading()];const on=S.live.devices.filter(d=>d.online).length,box=h('div.col',{id:'list'},...deviceRows()),redo=()=>box.replaceChildren(...deviceRows());
+  return[head(tr('Qurilmalar','Devices'),tr(`${on} ta onlayn, jami ${S.live.devices.length} ta`,`${on} online, ${S.live.devices.length} total`),
+      S.picked&&h('button.btn.danger',{disabled:!S.picked.size,'data-k':'blkmany',onclick:()=>blockDevices(S.live.devices.filter(d=>S.picked.has(d.mac)))},tr(`Bloklash (${S.picked.size})`,`Block (${S.picked.size})`)),
+      h('button.btn',{'data-k':'picking',onclick:()=>{S.picked=S.picked?null:new Set();draw()}},S.picked?tr('Bekor qilish','Cancel'):tr('Bir nechtasini tanlash','Select several'))),
+    h('div.tools',null,h('input',{type:'search','data-k':'search','aria-label':tr('Qidirish','Search'),placeholder:tr('Nom, IP yoki MAC bo‘yicha qidirish','Search by name, IP or MAC'),value:S.search,oninput:e=>{S.search=e.target.value;redo()}}),
+      h('label.ck',null,h('input',{type:'checkbox','data-k':'off',checked:S.offline,onchange:e=>{S.offline=e.target.checked;redo()}}),tr('Oflaynlarni ham ko‘rsatish','Show offline too'))),box]}
+
+const escQr=x=>x.replace(/([\\;,:"])/g,'\\$1');
+async function needQr(w){const t=`WIFI:T:${w.password?'WPA':'nopass'};S:${escQr(w.ssid)};${w.password?`P:${escQr(w.password)};`:''}${w.advertised?'':'H:true;'};`;if(S.qr[w.instance]&&S.qr[w.instance].t===t)return;S.qr[w.instance]={t};S.qr[w.instance]={t,...await call('qr',{text:t})};if(S.section==='wifi')draw()}
+function wifiScreen(){const out=[head('Wi-Fi',tr('Tarmoqlar, parollar va kanallar','Networks, passwords and channels'),S.rest&&h('button.btn.main',{'data-k':'guest',onclick:addGuest},tr('Mehmon tarmog‘i yaratish','Create a guest network')))];if(!S.rest)return[...out,loading()];
+  const users=w=>S.live?S.live.devices.filter(d=>d.online&&d.wifi&&d.port==='SSID'+w.instance).length:0;
+  const card=w=>{const open=S.shown.has(w.instance),qr=S.qr[w.instance],r=w.primary&&S.rest.radios.find(r=>r.band===w.band);if(open)needQr(w);
+    return h('div.card.net',null,h('div',null,h('h3',null,h('span.sel',null,w.ssid),h('span.chip',null,w.band),!w.enabled&&h('span.chip.bl',null,tr('o‘chiq','off')),!w.advertised&&h('span.chip',null,tr('yashirin','hidden'))),
+      h('dl',null,h('dt',null,tr('Parol','Password')),h('dd.pw',null,w.password?[h('span.mono',{class:open?'sel':''},open?w.password:'••••••••'),h('button',{'data-k':'pw'+w.instance,onclick:()=>{open?S.shown.delete(w.instance):S.shown.add(w.instance);draw()}},open?tr('Yashirish','Hide'):tr('Ko‘rsatish','Show'))]:tr('router ko‘rsatmadi','not shown by the router')),
+        h('dt',null,tr('Ulangan','Connected')),h('dd',null,tr(`${users(w)} ta qurilma (ko‘pi bilan ${w.maxClients})`,`${users(w)} devices (up to ${w.maxClients})`)),
+        r&&[h('dt',null,tr('Kanal','Channel')),h('dd',null,(r.channel?String(r.channel):tr('avtomatik','automatic'))+' · '+({0:'20/40',1:'20',2:'40',3:'80'}[r.width]||'?')+' MHz'),h('dt',null,tr('Signal kuchi','Signal power')),h('dd',null,r.power+'%')]),
+      h('div.acts2',null,h('button.btn.small',{'data-k':'edit'+w.instance,onclick:()=>editWlan(w)},tr('Nom va parolni o‘zgartirish','Change name and password')),r&&h('button.btn.small',{'data-k':'radio'+w.instance,onclick:()=>editRadio(r)},tr('Kanal va signal','Channel and power')),!w.primary&&h('button.btn.small.bad',{'data-k':'del'+w.instance,onclick:()=>deleteWlan(w)},tr('O‘chirib tashlash','Delete')))),
+      open&&qr&&qr.path&&h('div.qr',null,s('svg',{viewBox:`0 0 ${qr.size} ${qr.size}`,'shape-rendering':'crispEdges',role:'img','aria-label':'QR'},s('path',{d:qr.path,fill:'#000'})),tr('Telefon kamerasi bilan ulaning','Scan with a phone to join')))};
+  const main=S.rest.wlans.filter(w=>w.primary),guest=S.rest.wlans.filter(w=>!w.primary);
+  out.push(...main.map(card));if(guest.length)out.push(h('h2.group',null,tr('Mehmon va qo‘shimcha tarmoqlar','Guest and extra networks')),...guest.map(card));return out}
+
+function blockedScreen(){const out=[head(tr('Bloklanganlar','Blocked'),tr('Router internetga qo‘ymayotgan qurilmalar','Devices the router keeps off the internet'))];if(!S.rest)return[...out,loading()];
+  if(!S.rest.blocked.length)return[...out,h('div.card.empty',null,h('b',null,tr('Bloklangan qurilma yo‘q','No blocked devices')),tr('Hamma qurilmaga ruxsat berilgan.','Every device is allowed.'))];
+  return[...out,h('div.card.rows',null,...S.rest.blocked.map(b=>{const d=S.live&&S.live.devices.find(d=>d.mac===b.mac),n=d?name(d):b.mac.toUpperCase();return h('div.row',null,h('div',null,h('b.sel',null,n),h('span.s.sel',null,b.mac.toUpperCase()+' · '+b.networks.map(n=>{const w=S.rest.wlans.find(w=>'SSID-'+w.instance===n);return w?w.ssid:n}).join(', '))),h('button.btn.small',{'data-k':'un'+b.mac,onclick:()=>unblock(b,n)},tr('Blokdan chiqarish','Unblock')))}))]}
+
+function systemScreen(){const pick=(key,opts)=>h('select',{'data-k':key,'aria-label':key,onchange:e=>set(key,e.target.value)},...opts.map(([v,t])=>h('option',{value:v,selected:S.settings[key]===v},t)));
+  const row=(t,sub,c)=>h('div.set',null,h('div',null,h('b',null,t),h('p',null,sub)),c);
+  return[head(tr('Tizim','System')),
+    h('div.card',null,row(tr('Til','Language'),tr('Dastur tili','Language of this app'),pick('lang',[['system',tr('Windows kabi','Same as Windows')],['uz','O‘zbekcha'],['en','English']])),row(tr('Ko‘rinish','Appearance'),tr('Och yoki qora rang','Light or dark colours'),pick('theme',[['system',tr('Windows kabi','Same as Windows')],['light',tr('Och','Light')],['dark',tr('Qora','Dark')]]))),
+    h('h2.group',null,tr('Routerlar','Routers')),
+    h('div.card.rows',null,...S.settings.routers.map(r=>{const cur=r.id===S.settings.current;return h('div.row',null,h('div',null,h('b',null,r.name),h('span.s',null,r.host+' · '+r.user)),cur?h('span.chip.me',null,tr('tanlangan','current')):[h('button.btn',{onclick:()=>resume(r.id)},tr('Ulanish','Connect')),h('button.btn.bad',{onclick:()=>ask({title:tr(`“${r.name}” ro‘yxatdan o‘chirilsinmi?`,`Remove “${r.name}”?`),danger:true,ok:tr('O‘chirish','Remove'),body:[h('p',null,tr('Saqlangan paroli ham o‘chadi. Routerning o‘zi o‘zgarmaydi.','Its saved password goes too. The router itself is not changed.'))],run:async()=>{S.settings=(await call('remove',{id:r.id})).settings},done:tr('Router ro‘yxatdan o‘chirildi.','Router removed.')})},tr('O‘chirish','Remove'))])})),
+    h('div.tools',{style:'flex-wrap:wrap'},h('button.btn',{onclick:()=>{S.adding=true;S.error='';draw()}},tr('Router qo‘shish','Add a router')),h('button.btn',{onclick:()=>call('site')},tr('Router saytini ochish','Open the router’s site')),
+      h('button.btn.bad',{onclick:async()=>{S.settings=(await call('signout')).settings;S.live=S.rest=null;S.history=[];S.phase='login';S.section='status';draw()}},tr('Chiqish va parolni o‘chirish','Sign out and forget the password'))),
+    h('p',{style:'color:var(--ink2);font-size:12px'},tr('Parol Windows’ning parollar omborida turadi va faqat shu routerga yuboriladi. My Router ','The password is kept in Windows Credential Manager and sent only to this router. My Router ')+S.version)]}
+
+function loginScreen(){const p=S.adding?null:current(),busy=S.phase==='connecting',f=S.form||(S.form={name:p?p.name:S.adding?'':tr('Uy routeri','Home router'),host:p?p.host:'192.168.100.1',user:p?p.user:'root',password:''});
+  const field=(k,label,type)=>h('label',null,h('span',null,label),h('input',{type,'data-k':'f'+k,value:f[k],disabled:busy,spellcheck:'false',autocomplete:'off',oninput:e=>{f[k]=e.target.value;S.retry='';if(k==='password')go.disabled=!f.password}}));
+  const go=h('button.btn.main',{type:'submit',disabled:busy||!f.password},busy?tr('Ulanmoqda…','Connecting…'):tr('Kirish','Sign in'));
+  return h('div.login',null,h('form',{onsubmit:e=>{e.preventDefault();if(f.password&&!busy){S.retry='';const a={...f,id:p?p.id:''};f.password='';enter(()=>call('signin',a))}}},
+    h('div',null,h('h1',null,S.adding?tr('Router qo‘shish','Add a router'):'My Router'),h('p',{style:'margin-top:8px'},tr('Huawei routeringizni kompyuterdan kuzating','See your home Huawei router from this PC'))),
+    field('name',tr('Nomi','Name'),'text'),field('host',tr('Router manzili','Router address'),'text'),field('user',tr('Foydalanuvchi','Username'),'text'),field('password',tr('Router paroli','Router password'),'password'),
+    S.error&&S.error!=='start'&&h('p.err',{role:'alert'},errors(S.error)),
+    h('div.acts',null,S.adding&&h('button.btn',{type:'button',disabled:busy,onclick:async()=>{S.adding=false;S.error='';S.form=null;const st=await call('state');S.phase=st.connected?'ready':'login';draw()}},tr('Bekor qilish','Cancel')),S.retry&&!S.adding&&S.error&&S.error!=='signedout'&&h('button.btn',{type:'button',disabled:busy,onclick:()=>resume(S.retry)},tr('Qayta urinish','Try again')),go),
+    h('p',{style:'font-size:12px'},tr('Bu Wi-Fi paroli emas, router sozlamalariga kirish paroli. U Windows’ning parollar omborida saqlanadi.','This is the password for the router’s settings, not for Wi-Fi. It is kept in Windows Credential Manager.'))))}
+
+function shell(){const r=current(),l=S.live,screens={status:statusScreen,devices:devicesScreen,wifi:wifiScreen,blocked:blockedScreen,system:systemScreen};
+  const count={devices:l&&l.devices.filter(d=>d.online).length,blocked:S.rest&&S.rest.blocked.length};
+  return h('div.shell',null,h('nav',{'aria-label':'My Router'},h('div.who',null,h('b',null,r?r.name:'Router'),h('span',null,r?r.host:'')),
+      ...SECTIONS().map(([id,t])=>h('button',{'data-k':'nav'+id,'aria-current':S.section===id?'page':null,onclick:()=>go(id)},icon(id),t,count[id]?h('em',null,String(count[id])):null)),
+      h('div.foot',null,h('span.dot',{class:!l||S.error?'':l.wan.connected?'on':'off'}),h('div',null,h('b',null,S.error?tr('Router javob bermayapti','Router not answering'):!l?tr('Yuklanmoqda…','Loading…'):l.wan.connected?tr('Internet bor','Online'):tr('Internet yo‘q','Offline')),l&&h('span',null,tr('Yangilandi ','Updated ')+clock(l.time))))),
+    h('main',null,h('div.col',null,S.error&&h('div.card.warn',{role:'alert'},icon('warn'),h('div',null,h('h3',null,errors(S.error)),h('p',null,l?tr('Quyida oxirgi olingan ma’lumot turibdi.','Showing the last data received.'):'')),h('button.btn',{onclick:loadAll},icon('refresh'),tr('Qayta urinish','Try again'))),...screens[S.section]())))}
+
+function draw(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,sel=k&&a.type!=='checkbox'&&'selectionStart'in a?[a.selectionStart,a.selectionEnd]:null,m=document.querySelector('main'),top=m?m.scrollTop:0;
+  if(S.phase==='ready'&&!S.adding)S.form=null;
+  // Leave the page alone while text is selected, so that it can be copied.
+  const root=document.getElementById('app');
+  if(S.phase==='start'){root.replaceChildren();return}
+  const login=S.phase!=='ready'||S.adding;root.replaceChildren(login?loginScreen():shell());
+  const m2=document.querySelector('main');if(m2)m2.scrollTop=top;
+  const f=k&&[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===k);if(f){f.focus({preventScroll:true});if(sel)try{f.setSelectionRange(...sel)}catch{}}
+  else if(login&&S.phase==='login'){const p=document.querySelector('input[type=password]');if(p)p.focus()}}
+const selecting=()=>{const x=getSelection();return x&&!x.isCollapsed};
+addEventListener('keydown',e=>{if(e.key==='F5'||(e.ctrlKey&&e.key.toLowerCase()==='r')){e.preventDefault();if(S.phase==='ready'&&!S.adding)loadAll()}});
+addEventListener('contextmenu',e=>{if(!e.target.closest('input,.sel'))e.preventDefault()});
+setInterval(()=>{if(S.adding||selecting())return;if(S.phase==='login'&&S.retry&&S.error==='unreachable')resume(S.retry);else loadLive()},20000);
+(async()=>{const st=await call('state');S.settings=st.settings;S.systemLang=st.systemLang;S.version=st.version;look();const r=current();if(r)resume(r.id).then(()=>{if(S.error==='signedout'){S.error='';draw()}});else{S.phase='login';draw()}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+//! Settings (a file in AppData) and router passwords (Windows Credential Manager).
+use serde::{Deserialize, Serialize};
+use std::{collections::{BTreeMap, BTreeSet}, path::PathBuf};
+use windows_sys::Win32::Security::Credentials::*;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Profile { pub id: String, pub name: String, pub host: String, pub user: String }
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings { pub lang: String, pub theme: String, pub routers: Vec<Profile>, pub current: String, pub favorites: BTreeSet<String>, pub last_seen: BTreeMap<String, u64> }
+impl Default for Settings {
+    fn default() -> Self { Settings { lang: "system".into(), theme: "system".into(), routers: vec![], current: String::new(), favorites: BTreeSet::new(), last_seen: BTreeMap::new() } }
+}
+
+/// The language Windows shows its own menus in: Uzbek if it is Uzbek, English for anything else.
+pub fn system_lang() -> &'static str { lang_of(unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() }) }
+fn lang_of(id: u16) -> &'static str { if id & 0x3ff == 0x43 { "uz" } else { "en" } } // the low 10 bits name the language, 0x43 is Uzbek
+
+fn file() -> PathBuf { PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("My Router").join("settings.json") }
+
+impl Settings {
+    /// "uz" or "en", with "system" looked up.
+    pub fn language(&self) -> &str { if self.lang == "system" { system_lang() } else { &self.lang } }
+    pub fn load() -> Settings { std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
+    /// Writes a new file first, so a power cut cannot leave a half-written one.
+    pub fn save(&self) {
+        let f = file();
+        let tmp = f.with_extension("tmp");
+        let _ = std::fs::create_dir_all(f.parent().unwrap());
+        if std::fs::write(&tmp, serde_json::to_vec_pretty(self).unwrap()).is_ok() { let _ = std::fs::rename(&tmp, &f); }
+    }
+}
+
+fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
+fn target(id: &str) -> Vec<u16> { wide(&format!("My Router/{id}")) }
+
+pub fn save_password(id: &str, user: &str, password: &str) -> bool {
+    let (mut t, mut u, mut b) = (target(id), wide(user), password.as_bytes().to_vec());
+    unsafe {
+        let mut c: CREDENTIALW = std::mem::zeroed();
+        c.Type = CRED_TYPE_GENERIC;
+        c.TargetName = t.as_mut_ptr();
+        c.UserName = u.as_mut_ptr();
+        c.CredentialBlob = b.as_mut_ptr();
+        c.CredentialBlobSize = b.len() as u32;
+        c.Persist = CRED_PERSIST_LOCAL_MACHINE;
+        CredWriteW(&c, 0) != 0
+    }
+}
+pub fn load_password(id: &str) -> Option<String> {
+    unsafe {
+        let mut p: *mut CREDENTIALW = std::ptr::null_mut();
+        if CredReadW(target(id).as_ptr(), CRED_TYPE_GENERIC, 0, &mut p) == 0 { return None }
+        let b = if (*p).CredentialBlobSize == 0 { vec![] } else { std::slice::from_raw_parts((*p).CredentialBlob, (*p).CredentialBlobSize as usize).to_vec() };
+        CredFree(p as _);
+        String::from_utf8(b).ok()
+    }
+}
+pub fn delete_password(id: &str) { unsafe { CredDeleteW(target(id).as_ptr(), CRED_TYPE_GENERIC, 0); } }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn follows_the_windows_language() {
+        assert_eq!((super::lang_of(0x0443), super::lang_of(0x0843)), ("uz", "uz"));
+        assert_eq!((super::lang_of(0x0409), super::lang_of(0x0419)), ("en", "en"));
+    }
+    use super::*;
+    #[test]
+    fn keeps_a_password() {
+        let id = format!("test-{}", std::process::id());
+        assert!(save_password(&id, "root", "parol-ў1"));
+        assert_eq!(load_password(&id).as_deref(), Some("parol-ў1"));
+        delete_password(&id);
+        assert_eq!(load_password(&id), None);
+    }
+}

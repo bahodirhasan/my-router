@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}
+:root{color-scheme:light dark;--ink:#1B1B1B;--ink2:#5D5D5D;--page:#F3F3F3;--line:rgba(0,0,0,.09);--warn:#9D5D00;--bad:#C42B1C}
+@media (prefers-color-scheme:dark){:root{--ink:#FFF;--ink2:#C5C5C5;--page:#2B2B2B;--line:rgba(255,255,255,.09);--warn:#FCE100;--bad:#FF99A4}}
+body{font:14px "Segoe UI Variable Text","Segoe UI",sans-serif;color:var(--ink);background:var(--page);padding:12px 16px;display:flex;flex-direction:column;cursor:pointer;user-select:none}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-bottom:8px}header b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header span{color:var(--ink2);font-size:12px}
+main{flex:1;display:flex;flex-direction:column}
+.t{flex:1;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line)}
+.t span{color:var(--ink2)}.t strong{font-weight:600;font-variant-numeric:tabular-nums}.warn strong{color:var(--warn)}.bad strong{color:var(--bad)}
+</style></head><body><header><b id="n"></b><span id="u"></span></header><main id="m"></main>
+<script>
+document.body.onclick=()=>window.ipc.postMessage('open');
+function show(d){const uz=d.lang!=='en',t=(a,b)=>uz?a:b,rx=parseFloat(d.rx),c=parseFloat(d.temp);
+n.textContent=d.name;u.textContent=new Date(d.time*1000).toTimeString().slice(0,5);
+m.replaceChildren(...[['Internet',d.on?t('bor','on'):t('yo‘q','off'),d.on?'':'bad'],[t('Qurilmalar','Devices'),d.count,''],[t('Optik signal','Optical signal'),isNaN(rx)?'—':rx.toFixed(1).replace('-','−')+' dBm',rx<-27?'bad':rx<-25?'warn':''],[t('Harorat','Temperature'),isNaN(c)?'—':c+' °C',c>70?'bad':'']].map(([l,v,k])=>{const e=document.createElement('div');e.className='t '+k;const p=document.createElement('span');p.textContent=l;const s=document.createElement('strong');s.textContent=v;e.append(p,s);return e}))}
+</script></body></html>

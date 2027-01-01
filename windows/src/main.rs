@@ -1,0 +1,295 @@
+//! My Router for Windows: one window, a page for the screens, and one worker that talks to the router.
+#![windows_subsystem = "windows"]
+use my_router::{net, router::{Error, Router, WlanChange}, store::{self, Profile, Settings}};
+use serde_json::{json, Value};
+use std::{sync::mpsc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use tao::{dpi::{LogicalSize, PhysicalPosition}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
+    platform::windows::{IconExtWindows, WindowBuilderExtWindows}, window::{Icon, Theme, WindowBuilder}};
+use tray_icon::{menu::{Menu, MenuEvent, MenuItem}, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use wry::{WebContext, WebViewBuilder};
+
+enum ToUi {
+    Script(String),
+    Theme(String),
+    Lang(String),
+    /// Fresh numbers for the small window and the tray hint; None after signing out.
+    Mini(Option<Value>),
+    /// The tray icon was clicked; the numbers are its right edge and top on screen.
+    Tray(f64, f64),
+    Open,
+    Exit,
+}
+enum Job { Call(String), Quit(mpsc::Sender<()>) }
+
+/// Everything that touches the router or the settings happens here, one call at a time.
+struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi> }
+
+fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
+fn text(v: &Value, k: &str) -> String { v[k].as_str().unwrap_or("").trim().to_string() }
+
+impl Worker {
+    fn state(&self) -> Value { json!({ "settings": self.settings, "systemLang": store::system_lang(), "connected": self.router.is_some(), "version": env!("CARGO_PKG_VERSION") }) }
+    fn saved(&self, id: &str) -> Option<Profile> { self.settings.routers.iter().find(|r| r.id == id).cloned() }
+
+    fn connect(&mut self, mut p: Profile, password: &str) -> Result<Value, Error> {
+        // The current router stays connected until the new one has accepted the password.
+        let same = self.settings.current == p.id;
+        if same { if let Some(mut r) = self.router.take() { r.logout() } }
+        let r = Router::login(&p.host, &p.user, password)?;
+        if let Some(mut old) = self.router.replace(r) { old.logout() }
+        p.host = my_router::router::clean_host(&p.host)?;
+        store::save_password(&p.id, &p.user, password);
+        self.settings.current = p.id.clone();
+        match self.settings.routers.iter_mut().find(|r| r.id == p.id) { Some(r) => *r = p, None => self.settings.routers.push(p) }
+        self.settings.save();
+        Ok(self.state())
+    }
+
+    fn live(&mut self) -> Result<Value, Error> {
+        let r = self.router.as_mut().ok_or(Error::SignedOut)?;
+        let (devices, optic, wan) = (r.devices()?, r.optic()?, r.wan()?);
+        let t = now();
+        for d in devices.iter().filter(|d| d.online) { self.settings.last_seen.insert(d.mac.clone(), t); }
+        self.settings.save();
+        let name = self.saved(&self.settings.current).map(|p| p.name).unwrap_or_default();
+        let _ = self.ui.send_event(ToUi::Mini(Some(json!({ "name": name, "lang": self.settings.language(), "on": wan.connected, "time": t,
+            "count": devices.iter().filter(|d| d.online).count(), "rx": optic.rx, "temp": optic.temperature }))));
+        Ok(json!({ "devices": devices, "optic": optic, "wan": wan, "links": net::links(), "lastSeen": self.settings.last_seen, "time": t }))
+    }
+
+    fn call(&mut self, cmd: &str, a: &Value) -> Result<Value, Error> {
+        match cmd {
+            "state" => Ok(self.state()),
+            "links" => Ok(json!(net::links())),
+            "signin" => {
+                let id = text(a, "id");
+                let host = text(a, "host");
+                let or = |s: String, d: &str| if s.is_empty() { d.to_string() } else { s };
+                let p = Profile { id: or(id, &format!("{:x}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos())), name: or(text(a, "name"), &host), user: or(text(a, "user"), "root"), host };
+                self.connect(p, a["password"].as_str().unwrap_or(""))
+            }
+            "resume" => {
+                let p = self.saved(&text(a, "id")).ok_or(Error::SignedOut)?;
+                let pw = store::load_password(&p.id).ok_or(Error::SignedOut)?;
+                self.connect(p, &pw)
+            }
+            "signout" => {
+                if let Some(mut r) = self.router.take() { r.logout() }
+                store::delete_password(&self.settings.current);
+                Ok(self.state())
+            }
+            "remove" => {
+                let id = text(a, "id");
+                store::delete_password(&id);
+                self.settings.routers.retain(|r| r.id != id);
+                if self.settings.current == id {
+                    if let Some(mut r) = self.router.take() { r.logout() }
+                    self.settings.current = self.settings.routers.first().map(|r| r.id.clone()).unwrap_or_default();
+                }
+                self.settings.save();
+                Ok(self.state())
+            }
+            "live" => self.live(),
+            "rest" => {
+                let r = self.router.as_mut().ok_or(Error::SignedOut)?;
+                let (wlans, radios) = r.wifi()?;
+                Ok(json!({ "wlans": wlans, "radios": radios, "info": r.info()?, "blocked": r.blocked()? }))
+            }
+            "rename" | "block" | "unblock" | "wlan" | "guest" | "delwlan" | "radio" => self.change(cmd, a),
+            "set" => {
+                match text(a, "key").as_str() {
+                    "lang" => { self.settings.lang = text(a, "value"); let _ = self.ui.send_event(ToUi::Lang(self.settings.language().to_string())); }
+                    "theme" => { self.settings.theme = text(a, "value"); let _ = self.ui.send_event(ToUi::Theme(self.settings.theme.clone())); }
+                    "favorite" => { let m = text(a, "value"); if !self.settings.favorites.remove(&m) { self.settings.favorites.insert(m); } }
+                    _ => {}
+                }
+                self.settings.save();
+                Ok(self.state())
+            }
+            "qr" => {
+                let q = qrcodegen::QrCode::encode_text(a["text"].as_str().unwrap_or(""), qrcodegen::QrCodeEcc::Medium);
+                Ok(q.map(|q| {
+                    let mut d = String::new();
+                    for y in 0..q.size() { for x in 0..q.size() { if q.get_module(x, y) { d += &format!("M{x} {y}h1v1h-1z") } } }
+                    json!({ "size": q.size(), "path": d })
+                }).unwrap_or(Value::Null))
+            }
+            "site" => {
+                if let Some(p) = self.saved(&self.settings.current) {
+                    if let Ok(h) = my_router::router::clean_host(&p.host) { let _ = std::process::Command::new("explorer.exe").arg(format!("http://{h}/")).spawn(); }
+                }
+                Ok(Value::Null)
+            }
+            _ => Ok(Value::Null),
+        }
+    }
+
+    /// Everything that changes the router.
+    fn change(&mut self, cmd: &str, a: &Value) -> Result<Value, Error> {
+        let r = self.router.as_mut().ok_or(Error::SignedOut)?;
+        let s = |k: &str| a[k].as_str().unwrap_or("");
+        let n = |k: &str| a[k].as_u64().unwrap_or(0) as u32;
+        let yes = |k: &str| a[k] == true;
+        match cmd {
+            "rename" => r.rename(s("mac"), s("name"))?,
+            "block" => r.block(s("mac"), s("name"), &net::own_addresses())?,
+            "unblock" => r.unblock(s("mac"), yes("wifi"))?,
+            "wlan" => r.save_wlan(n("instance"), s("old"), &WlanChange { ssid: s("ssid").into(), password: s("password").into(), enabled: yes("enabled"), advertised: yes("advertised"), max_clients: n("max") }, &net::own_addresses())?,
+            "guest" => r.create_guest(s("ssid"), s("password"), n("max"), yes("five"))?,
+            "delwlan" => r.delete_wlan(n("instance"), s("ssid"), &net::own_addresses())?,
+            "radio" => r.save_radio(yes("five"), s("mode"), n("channel"), n("power"), n("width"))?,
+            _ => {}
+        }
+        Ok(Value::Null)
+    }
+
+    fn run(mut self, jobs: mpsc::Receiver<Job>) {
+        for j in jobs {
+            match j {
+                Job::Call(msg) => {
+                    let m: Value = serde_json::from_str(&msg).unwrap_or(Value::Null);
+                    let r = match self.call(m["cmd"].as_str().unwrap_or(""), &m["args"]) {
+                        Ok(v) => json!({ "id": m["id"], "data": v }),
+                        Err(e) => {
+                            // Stop after a refusal: repeated tries would lock the router's sign-in.
+                            if matches!(e, Error::LoginRefused | Error::SignedOut) { self.router = None }
+                            json!({ "id": m["id"], "error": e.kind() })
+                        }
+                    };
+                    if self.router.is_none() { let _ = self.ui.send_event(ToUi::Mini(None)); }
+                    let _ = self.ui.send_event(ToUi::Script(format!("reply({r})")));
+                }
+                Job::Quit(done) => {
+                    if let Some(mut r) = self.router.take() { r.logout() }
+                    let _ = done.send(());
+                    return;
+                }
+            }
+        }
+    }
+}
+
+fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
+
+/// True if My Router is already open; its window is brought forward.
+fn already_open() -> bool {
+    use windows_sys::Win32::{Foundation::*, System::Threading::CreateMutexW, UI::WindowsAndMessaging::*};
+    unsafe {
+        CreateMutexW(std::ptr::null(), 1, wide("MyRouterWindowsApp").as_ptr());
+        if GetLastError() != ERROR_ALREADY_EXISTS { return false }
+        let h = FindWindowW(std::ptr::null(), wide("My Router").as_ptr());
+        if !h.is_null() { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
+        true
+    }
+}
+
+/// Says why nothing opens, instead of ending silently.
+fn no_webview() -> ! {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+    let text = if store::system_lang() == "uz" { "Microsoft Edge WebView2 Runtime topilmadi. Uni Microsoft saytidan o‘rnating." } else { "Microsoft Edge WebView2 Runtime was not found. Install it from Microsoft’s site." };
+    unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("My Router").as_ptr(), MB_ICONERROR); }
+    std::process::exit(1)
+}
+
+fn theme(s: &str) -> Option<Theme> { match s { "dark" => Some(Theme::Dark), "light" => Some(Theme::Light), _ => None } }
+fn menu_words(lang: &str) -> (&'static str, &'static str) { if lang == "en" { ("Open My Router", "Exit") } else { ("My Router’ni ochish", "Chiqish") } }
+
+fn main() {
+    if already_open() { return }
+    let events = EventLoopBuilder::<ToUi>::with_user_event().build();
+    let settings = Settings::load();
+    let window = WindowBuilder::new().with_title("My Router").with_inner_size(LogicalSize::new(1080.0, 780.0)).with_min_inner_size(LogicalSize::new(860.0, 600.0))
+        .with_theme(theme(&settings.theme)).with_window_icon(Icon::from_resource(1, None).ok()).build(&events).expect("window");
+    let small = WindowBuilder::new().with_title("My Router – mini").with_inner_size(LogicalSize::new(300.0, 232.0)).with_decorations(false).with_resizable(false)
+        .with_always_on_top(true).with_skip_taskbar(true).with_visible(false).build(&events).expect("small window");
+
+    let (open_text, exit_text) = menu_words(settings.language());
+    let (open, exit) = (MenuItem::new(open_text, true, None), MenuItem::new(exit_text, true, None));
+    let menu = Menu::new();
+    let _ = menu.append_items(&[&open, &exit]);
+    let tray = TrayIconBuilder::new().with_tooltip("My Router").with_menu(Box::new(menu)).with_menu_on_left_click(false)
+        .with_icon(tray_icon::Icon::from_resource(1, None).expect("icon")).build().ok();
+    let (p, exit_id) = (events.create_proxy(), exit.id().clone());
+    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| { let _ = p.send_event(if e.id == exit_id { ToUi::Exit } else { ToUi::Open }); })));
+    let p = events.create_proxy();
+    TrayIconEvent::set_event_handler(Some(move |e| {
+        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = e {
+            let _ = p.send_event(ToUi::Tray(rect.position.x + rect.size.width as f64, rect.position.y));
+        }
+    }));
+
+    let (jobs, queue) = mpsc::channel();
+    let worker = Worker { settings, router: None, ui: events.create_proxy() };
+    std::thread::spawn(move || worker.run(queue));
+
+    let data = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("My Router");
+    let mut context = WebContext::new(Some(data));
+    let from_page = jobs.clone();
+    let view = WebViewBuilder::new_with_web_context(&mut context)
+        .with_html(include_str!("ui.html"))
+        .with_ipc_handler(move |r| { let _ = from_page.send(Job::Call(r.body().clone())); })
+        .with_navigation_handler(|u| u.starts_with("about:") || u.starts_with("data:text/html"))
+        .with_devtools(cfg!(debug_assertions))
+        .build(&window).unwrap_or_else(|_| no_webview());
+    let p = events.create_proxy();
+    let small_view = WebViewBuilder::new_with_web_context(&mut context)
+        .with_html(include_str!("mini.html"))
+        .with_ipc_handler(move |_| { let _ = p.send_event(ToUi::Open); })
+        .with_navigation_handler(|u| u.starts_with("about:") || u.starts_with("data:text/html"))
+        .build(&small).unwrap_or_else(|_| no_webview());
+
+    let (main_id, small_id) = (window.id(), small.id());
+    let mut has_numbers = false;
+    let mut small_hidden = Instant::now() - Duration::from_secs(5);
+    events.run(move |e, _, flow| {
+        *flow = ControlFlow::Wait;
+        let show_main = || { small.set_visible(false); window.set_visible(true); window.set_minimized(false); window.set_focus(); };
+        match e {
+            Event::UserEvent(ToUi::Script(s)) => { let _ = view.evaluate_script(&s); }
+            Event::UserEvent(ToUi::Theme(t)) => window.set_theme(theme(&t)),
+            Event::UserEvent(ToUi::Lang(l)) => { let (a, b) = menu_words(&l); open.set_text(a); exit.set_text(b); }
+            Event::UserEvent(ToUi::Mini(v)) => {
+                has_numbers = v.is_some();
+                let hint = match &v {
+                    Some(v) => {
+                        let _ = small_view.evaluate_script(&format!("show({v})"));
+                        match (v["lang"] == "en", v["on"] == true) {
+                            (true, on) => format!("My Router: internet {}, {} devices", if on { "on" } else { "off" }, v["count"]),
+                            (false, on) => format!("My Router: internet {}, {} ta qurilma", if on { "bor" } else { "yo‘q" }, v["count"]),
+                        }
+                    }
+                    None => { small.set_visible(false); "My Router".into() }
+                };
+                if let Some(t) = &tray { let _ = t.set_tooltip(Some(hint)); }
+            }
+            Event::UserEvent(ToUi::Tray(right, top)) => {
+                if !has_numbers { show_main() }
+                // The click that closes the small window also arrives here; do not open it again.
+                else if !small.is_visible() && small_hidden.elapsed() > Duration::from_millis(300) {
+                    let s = small.outer_size();
+                    small.set_outer_position(PhysicalPosition::new((right - s.width as f64).max(8.0), (top - s.height as f64 - 12.0).max(8.0)));
+                    small.set_visible(true);
+                    small.set_focus();
+                    let _ = view.evaluate_script("loadLive()");
+                }
+            }
+            Event::UserEvent(ToUi::Open) => show_main(),
+            Event::WindowEvent { window_id, event: WindowEvent::Focused(false), .. } if window_id == small_id => {
+                if small.is_visible() { small.set_visible(false); small_hidden = Instant::now(); }
+            }
+            // Closing the window leaves the tray icon; Exit in its menu ends the program.
+            Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == main_id && tray.is_some() => {
+                window.set_visible(true); // the window may have been shown by a second start, behind tao's back
+                window.set_visible(false);
+            }
+            Event::UserEvent(ToUi::Exit) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                window.set_visible(false);
+                let (done, wait) = mpsc::channel();
+                let _ = jobs.send(Job::Quit(done));
+                let _ = wait.recv_timeout(Duration::from_secs(3));
+                *flow = ControlFlow::Exit;
+            }
+            _ => {}
+        }
+    });
+}
