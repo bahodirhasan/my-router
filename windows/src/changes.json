@@ -1,0 +1,6 @@
+[
+  { "version": "0.5.0",
+    "uz": ["Dastur yangi versiyani o‘zi topadi, yuklab oladi va o‘rnatishdan oldin so‘raydi.", "Yangilangandan keyin nima o‘zgargani ko‘rsatiladi."],
+    "en": ["The app finds and downloads new versions itself, and asks before installing them.", "After an update it shows what has changed."],
+    "ru": ["Приложение само находит и загружает новые версии и спрашивает перед установкой.", "После обновления показывается, что изменилось."] }
+]

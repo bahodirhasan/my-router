@@ -33,6 +33,8 @@ pub enum Error {
     NoRoom,
     /// Refused here: the name or password does not fit Wi-Fi's rules.
     Invalid,
+    /// The new version of this program could not be put in place.
+    Update,
 }
 impl Error {
     pub fn kind(&self) -> String {
@@ -51,6 +53,7 @@ impl Error {
             Error::NotSaved => "notsaved".into(),
             Error::NoRoom => "noroom".into(),
             Error::Invalid => "invalid".into(),
+            Error::Update => "update".into(),
         }
     }
 }

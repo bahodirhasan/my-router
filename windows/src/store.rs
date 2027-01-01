@@ -8,9 +8,11 @@ pub struct Profile { pub id: String, pub name: String, pub host: String, pub use
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Settings { pub lang: String, pub theme: String, pub routers: Vec<Profile>, pub current: String, pub favorites: BTreeSet<String>, pub last_seen: BTreeMap<String, u64> }
+pub struct Settings { pub lang: String, pub theme: String, pub routers: Vec<Profile>, pub current: String, pub favorites: BTreeSet<String>, pub last_seen: BTreeMap<String, u64>,
+    /// The version whose news the user has seen.
+    pub news: String }
 impl Default for Settings {
-    fn default() -> Self { Settings { lang: "system".into(), theme: "system".into(), routers: vec![], current: String::new(), favorites: BTreeSet::new(), last_seen: BTreeMap::new() } }
+    fn default() -> Self { Settings { lang: "system".into(), theme: "system".into(), routers: vec![], current: String::new(), favorites: BTreeSet::new(), last_seen: BTreeMap::new(), news: String::new() } }
 }
 
 /// The language Windows shows its own menus in: Uzbek, Russian, or English for anything else.

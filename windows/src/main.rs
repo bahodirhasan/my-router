@@ -1,8 +1,8 @@
 //! My Router for Windows: one window, a page for the screens, and one worker that talks to the router.
 #![windows_subsystem = "windows"]
-use my_router::{net, router::{Error, Router, WlanChange}, store::{self, Profile, Settings}};
+use my_router::{net, router::{Error, Router, WlanChange}, store::{self, Profile, Settings}, update};
 use serde_json::{json, Value};
-use std::{sync::mpsc, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{sync::{mpsc, Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use tao::{dpi::{LogicalSize, PhysicalPosition}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     platform::windows::{IconExtWindows, WindowBuilderExtWindows}, window::{Icon, Theme, WindowBuilder}};
 use tray_icon::{menu::{Menu, MenuEvent, MenuItem}, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -18,17 +18,62 @@ enum ToUi {
     Tray(f64, f64),
     Open,
     Exit,
+    /// The new version is in place: start it and end this one.
+    Restart,
 }
 enum Job { Call(String), Quit(mpsc::Sender<()>) }
 
 /// Everything that touches the router or the settings happens here, one call at a time.
-struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi> }
+struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi>, update: Arc<Mutex<Update>>, check: mpsc::Sender<()> }
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// How far the search for a new version is. `program` is the downloaded and verified file.
+#[derive(Default)]
+struct Update { phase: &'static str, version: String, program: Vec<u8> }
+impl Update { fn json(&self) -> Value { json!({ "phase": self.phase, "version": self.version }) } }
+
+/// Looks for a new version soon after the start, then every six hours and whenever the user asks.
+fn watch_updates(state: Arc<Mutex<Update>>, asked: mpsc::Receiver<()>, ui: EventLoopProxy<ToUi>) {
+    let set = |phase, version: &str, program| {
+        let mut s = state.lock().unwrap();
+        *s = Update { phase, version: version.into(), program };
+        let _ = ui.send_event(ToUi::Script(format!("updateState({})", s.json())));
+    };
+    let mut wait = Duration::from_secs(5);
+    loop {
+        match asked.recv_timeout(wait) { Err(mpsc::RecvTimeoutError::Disconnected) => return, _ => while asked.try_recv().is_ok() {} }
+        if wait.as_secs() == 5 { if let Ok(exe) = std::env::current_exe() { update::clean(&exe) } }
+        wait = Duration::from_secs(6 * 3600);
+        let have = { let s = state.lock().unwrap(); if s.phase == "ready" { s.version.clone() } else { String::new() } };
+        if have.is_empty() { set("checking", "", vec![]) }
+        match update::check(VERSION) {
+            Ok(Some(r)) if r.version == have => set_again(&state, &ui),
+            Ok(Some(r)) => {
+                // A version that is already downloaded stays on offer until the newer one is here too.
+                if have.is_empty() { set("loading", &r.version, vec![]) }
+                match update::download(&r) { Ok(p) => set("ready", &r.version, p), Err(_) if have.is_empty() => set("failed", "", vec![]), Err(_) => set_again(&state, &ui) }
+            }
+            Ok(None) => set("newest", "", vec![]),
+            Err(_) if have.is_empty() => set("failed", "", vec![]),
+            Err(_) => set_again(&state, &ui), // the one already downloaded is still good
+        }
+    }
+}
+fn set_again(state: &Mutex<Update>, ui: &EventLoopProxy<ToUi>) { let _ = ui.send_event(ToUi::Script(format!("updateState({})", state.lock().unwrap().json()))); }
+
+/// What changed in the versions after `seen`, newest first.
+fn news(seen: &str) -> Vec<Value> {
+    let all: Vec<Value> = serde_json::from_str(include_str!("changes.json")).expect("changes.json");
+    let after = |v: &Value| update::numbers(v["version"].as_str().unwrap_or("")) > update::numbers(seen);
+    all.into_iter().filter(after).collect()
+}
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
 fn text(v: &Value, k: &str) -> String { v[k].as_str().unwrap_or("").trim().to_string() }
 
 impl Worker {
-    fn state(&self) -> Value { json!({ "settings": self.settings, "systemLang": store::system_lang(), "connected": self.router.is_some(), "version": env!("CARGO_PKG_VERSION") }) }
+    fn state(&self) -> Value { json!({ "settings": self.settings, "systemLang": store::system_lang(), "connected": self.router.is_some(), "version": VERSION, "update": self.update.lock().unwrap().json(), "news": news(&self.settings.news), "allNews": news("") }) }
     fn saved(&self, id: &str) -> Option<Profile> { self.settings.routers.iter().find(|r| r.id == id).cloned() }
 
     fn connect(&mut self, mut p: Profile, password: &str) -> Result<Value, Error> {
@@ -100,12 +145,22 @@ impl Worker {
                 match text(a, "key").as_str() {
                     "lang" => { self.settings.lang = text(a, "value"); let _ = self.ui.send_event(ToUi::Lang(self.settings.language().to_string())); }
                     "theme" => { self.settings.theme = text(a, "value"); let _ = self.ui.send_event(ToUi::Theme(self.settings.theme.clone())); }
+                    "news" => self.settings.news = VERSION.into(),
                     "favorite" => { let m = text(a, "value"); if !self.settings.favorites.remove(&m) { self.settings.favorites.insert(m); } }
                     _ => {}
                 }
                 self.settings.save();
                 Ok(self.state())
             }
+            "checkupdate" => { let _ = self.check.send(()); Ok(Value::Null) }
+            "installupdate" => {
+                let s = self.update.lock().unwrap();
+                let put = || update::swap(&std::env::current_exe()?, &s.program);
+                if s.phase != "ready" || put().is_err() { return Err(Error::Update) }
+                let _ = self.ui.send_event(ToUi::Restart);
+                Ok(Value::Null)
+            }
+            "releases" => { let _ = std::process::Command::new("explorer.exe").arg(update::PAGE).spawn(); Ok(Value::Null) }
             "qr" => {
                 let q = qrcodegen::QrCode::encode_text(a["text"].as_str().unwrap_or(""), qrcodegen::QrCodeEcc::Medium);
                 Ok(q.map(|q| {
@@ -171,16 +226,22 @@ impl Worker {
 
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 
-/// True if My Router is already open; its window is brought forward.
-fn already_open() -> bool {
+/// Marks My Router as open. None if it already is; then its window is brought forward.
+fn only_one() -> Option<windows_sys::Win32::Foundation::HANDLE> {
     use windows_sys::Win32::{Foundation::*, System::Threading::CreateMutexW, UI::WindowsAndMessaging::*};
     unsafe {
-        CreateMutexW(std::ptr::null(), 1, wide("MyRouterWindowsApp").as_ptr());
-        if GetLastError() != ERROR_ALREADY_EXISTS { return false }
+        let mark = CreateMutexW(std::ptr::null(), 1, wide("MyRouterWindowsApp").as_ptr());
+        if GetLastError() != ERROR_ALREADY_EXISTS { return Some(mark) }
         let h = FindWindowW(std::ptr::null(), wide("My Router").as_ptr());
         if !h.is_null() { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
-        true
+        None
     }
+}
+
+/// Starts the new version, or the old one again if the new one does not work.
+fn restart(mark: windows_sys::Win32::Foundation::HANDLE) {
+    unsafe { windows_sys::Win32::Foundation::CloseHandle(mark); } // or the new one would think it is already open
+    if let Ok(exe) = std::env::current_exe() { update::start(&exe) }
 }
 
 /// Says why nothing opens, instead of ending silently.
@@ -201,9 +262,11 @@ fn menu_words(lang: &str) -> (&'static str, &'static str) {
 }
 
 fn main() {
-    if already_open() { return }
+    let Some(mark) = only_one() else { return };
     let events = EventLoopBuilder::<ToUi>::with_user_event().build();
-    let settings = Settings::load();
+    let mut settings = Settings::load();
+    // A new user has nothing to compare with; versions before 0.5.0 did not write this down.
+    if settings.news.is_empty() { settings.news = if settings.routers.is_empty() { VERSION } else { "0.4.0" }.into() }
     let window = WindowBuilder::new().with_title("My Router").with_inner_size(LogicalSize::new(1080.0, 780.0)).with_min_inner_size(LogicalSize::new(860.0, 600.0))
         .with_theme(theme(&settings.theme)).with_window_icon(Icon::from_resource(1, None).ok()).build(&events).expect("window");
     let small = WindowBuilder::new().with_title("My Router – mini").with_inner_size(LogicalSize::new(300.0, 232.0)).with_decorations(false).with_resizable(false)
@@ -225,7 +288,11 @@ fn main() {
     }));
 
     let (jobs, queue) = mpsc::channel();
-    let worker = Worker { settings, router: None, ui: events.create_proxy() };
+    let (check, asked) = mpsc::channel();
+    let found = Arc::new(Mutex::new(Update::default()));
+    let (state, p) = (found.clone(), events.create_proxy());
+    std::thread::spawn(move || watch_updates(state, asked, p));
+    let worker = Worker { settings, router: None, ui: events.create_proxy(), update: found, check };
     std::thread::spawn(move || worker.run(queue));
 
     let data = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("My Router");
@@ -290,14 +357,31 @@ fn main() {
                 window.set_visible(true); // the window may have been shown by a second start, behind tao's back
                 window.set_visible(false);
             }
-            Event::UserEvent(ToUi::Exit) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+            e @ (Event::UserEvent(ToUi::Exit | ToUi::Restart) | Event::WindowEvent { event: WindowEvent::CloseRequested, .. }) => {
                 window.set_visible(false);
                 let (done, wait) = mpsc::channel();
                 let _ = jobs.send(Job::Quit(done));
                 let _ = wait.recv_timeout(Duration::from_secs(3));
+                if matches!(e, Event::UserEvent(ToUi::Restart)) {
+                    if let Some(t) = &tray { let _ = t.set_visible(false); }
+                    restart(mark)
+                }
                 *flow = ControlFlow::Exit;
             }
             _ => {}
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_version_says_what_is_new() {
+        let all = news("");
+        assert_eq!(all[0]["version"], VERSION, "write the changes of this version in changes.json");
+        for v in &all { for l in ["uz", "en", "ru"] { assert!(v[l].as_array().is_some_and(|x| !x.is_empty() && x.iter().all(Value::is_string)), "{} {l}", v["version"]) } }
+        assert!(news(VERSION).is_empty());
+        assert!(!news("0.4.0").is_empty());
+    }
 }

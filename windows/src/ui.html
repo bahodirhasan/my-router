@@ -109,6 +109,8 @@ dialog input,dialog select{background:var(--page)!important}
 .note{background:var(--warnbg);box-shadow:inset 0 0 0 1px var(--warnline);border-radius:4px;padding:10px 12px;color:var(--ink)!important}
 .btn.danger{background:#C42B1C;color:#fff;box-shadow:none}.btn.danger:hover:enabled{background:#A32115}
 .btn.small{padding:4px 10px}
+.card.ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.card.ask>div{flex:1 1 260px}.card.ask h3{margin-bottom:4px}.card.ask p{color:var(--ink2)}.card.ask>span{display:flex;gap:12px;flex-wrap:wrap}
+dialog h3{font-size:14px;font-weight:600}dialog ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
 .acts2{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--page);padding:10px 16px;border-radius:4px;max-width:calc(100vw - 48px)}
 #toast:empty{display:none}
@@ -125,7 +127,7 @@ function call(cmd,args={}){return new Promise((ok,no)=>{const id=nextId++;waitin
 function reply(m){const w=waiting.get(m.id);waiting.delete(m.id);if(w)m.error?w[1](m.error):w[0](m.data)}
 
 // ---- State ------------------------------------------------------------------
-const S={systemLang:'en',settings:{lang:'system',theme:'system',routers:[],favorites:[],current:''},phase:'start',retry:'',section:'status',live:null,rest:null,error:'',history:[],busy:false,adding:false,search:'',offline:true,picked:null,shown:new Set(),qr:{}};
+const S={systemLang:'en',settings:{lang:'system',theme:'system',routers:[],favorites:[],current:''},phase:'start',retry:'',section:'status',live:null,rest:null,error:'',history:[],busy:false,adding:false,search:'',offline:true,picked:null,shown:new Set(),qr:{},update:{phase:'',version:''},later:'',installing:false,updateFailed:false,allNews:[]};
 const lang=()=>S.settings.lang==='system'?S.systemLang:S.settings.lang;
 const tr=(uz,en,ru)=>({en,ru})[lang()]||uz;
 const current=()=>S.settings.routers.find(r=>r.id===S.settings.current)||S.settings.routers[0];
@@ -230,6 +232,25 @@ function editRadio(r){const five=r.band==='5 GHz',withNow=(o,v)=>o.some(x=>x[0]=
   ask({title:tr(`${r.band} kanali va signali`,`${r.band} channel and power`,`${r.band}: канал и мощность`),ok:tr('Saqlash','Save','Сохранить'),ready:()=>+c.value!==r.channel||+w.value!==r.width||+pw.value!==r.power||md.value!==r.mode,body:[field(tr('Kanal','Channel','Канал'),c),field(tr('Kanal kengligi','Channel width','Ширина канала'),w),field(tr('Signal kuchi','Signal power','Мощность сигнала'),pw),field(tr('Standart','Mode','Стандарт'),md),cutNote()],
     run:()=>call('radio',{five,mode:md.value,channel:+c.value,power:+pw.value,width:+w.value}),done:tr('Sozlamalar saqlandi.','Settings saved.','Настройки сохранены.')})}
 
+// ---- New versions -----------------------------------------------------------
+/// Called by the program while it looks for a new version.
+function updateState(u){S.update=u;if(S.phase!=='start'&&!selecting())draw()}
+async function install(){if(S.installing)return;S.installing=true;S.updateFailed=false;draw();try{await call('installupdate')}catch{S.installing=false;S.updateFailed=true;draw()}}
+const installButton=key=>h('button.btn.main',{type:'button','data-k':key,disabled:S.installing,onclick:install},S.installing?tr('Yangilanmoqda…','Updating…','Обновление…'):tr('Yangilash','Update','Обновить'));
+const siteButton=()=>h('button.btn',{type:'button',onclick:()=>call('releases')},tr('Saytdan yuklab olish','Download from the site','Скачать с сайта'));
+const failedText=()=>tr('O‘rnatib bo‘lmadi. Yangi versiyani saytdan yuklab oling.','It could not be installed. Download the new version from the site.','Не удалось установить. Скачайте новую версию с сайта.');
+function updateCard(){const v=S.update.version;if(S.update.phase!=='ready'||S.later===v)return null;
+  return h('div.card.ask',{role:'status'},h('div',null,h('h3',null,tr(`My Router ${v} chiqdi. Yangilaysizmi?`,`My Router ${v} is out. Update now?`,`Вышла версия My Router ${v}. Обновить?`)),h('p',null,S.updateFailed?failedText():tr('U yuklab olingan. Dastur yopilib, o‘zi qayta ochiladi.','It is already downloaded. The app will close and open again by itself.','Она уже загружена. Приложение закроется и снова откроется само.'))),
+    h('span',null,S.updateFailed&&siteButton(),h('button.btn',{type:'button','data-k':'later',disabled:S.installing,onclick:()=>{S.later=v;draw()}},tr('Keyinroq','Later','Позже')),installButton('update')))}
+function updateRow(row){const p=S.update.phase,v=S.update.version,busy=p==='checking'||p==='loading'||p==='';
+  const text=p==='ready'?(S.updateFailed?failedText():tr(`${v} versiya tayyor`,`Version ${v} is ready`,`Версия ${v} готова`)):p==='loading'?tr(`${v} versiya yuklanmoqda…`,`Downloading version ${v}…`,`Загружается версия ${v}…`):p==='failed'?tr('Tekshirib bo‘lmadi. Internetni tekshirib, qayta urining.','Could not check. Check the internet and try again.','Не удалось проверить. Проверьте интернет и повторите.'):p==='newest'?tr(`Eng yangi versiya o‘rnatilgan: ${S.version}`,`You have the newest version: ${S.version}`,`Установлена последняя версия: ${S.version}`):tr('Tekshirilmoqda…','Checking…','Проверка…');
+  return row(tr('Yangilanish','Updates','Обновления'),text,h('div.acts2',{style:'margin:0;flex:none'},h('button.btn',{'data-k':'news',onclick:()=>showNews(S.allNews)},tr('Nima yangi','What’s new','Что нового')),
+    p==='ready'?[S.updateFailed&&siteButton(),installButton('update2')]:h('button.btn',{'data-k':'check',disabled:busy,onclick:()=>call('checkupdate')},tr('Tekshirish','Check','Проверить'))))}
+/// Tells what has changed. `done` runs when it is closed.
+function showNews(list,done){const close=h('button.btn.main',{type:'button',onclick:()=>{d.close()}},tr('Tushunarli','OK','Понятно')),title=tr('Nima yangi','What’s new','Что нового');
+  const d=h('dialog',{'aria-label':title,onclose:()=>{d.remove();if(done)done()}},h('form',null,h('h2',null,title),...list.flatMap(v=>[h('h3',null,'My Router '+v.version),h('ul',null,...v[lang()].map(t=>h('li',null,t)))]),h('div.acts',null,close)));
+  document.body.append(d);d.showModal();close.focus()}
+
 // ---- Screens ----------------------------------------------------------------
 const SECTIONS=()=>[['status',tr('Holat','Status','Состояние')],['devices',tr('Qurilmalar','Devices','Устройства')],['wifi','Wi-Fi'],['blocked',tr('Bloklanganlar','Blocked','Заблокированные')],['system',tr('Tizim','System','Система')]];
 const go=x=>{S.section=x;S.picked=null;draw();document.querySelector('main').scrollTop=0};
@@ -306,7 +327,7 @@ function blockedScreen(){const out=[head(tr('Bloklanganlar','Blocked','Забл�
 function systemScreen(){const pick=(key,opts)=>h('select',{'data-k':key,'aria-label':key,onchange:e=>set(key,e.target.value)},...opts.map(([v,t])=>h('option',{value:v,selected:S.settings[key]===v},t)));
   const row=(t,sub,c)=>h('div.set',null,h('div',null,h('b',null,t),h('p',null,sub)),c);
   return[head(tr('Tizim','System','Система')),
-    h('div.card',null,row(tr('Til','Language','Язык'),tr('Dastur tili','Language of this app','Язык приложения'),pick('lang',[['system',tr('Windows kabi','Same as Windows','Как в Windows')],['uz','O‘zbekcha'],['ru','Русский'],['en','English']])),row(tr('Ko‘rinish','Appearance','Оформление'),tr('Och yoki qora rang','Light or dark colours','Светлые или тёмные цвета'),pick('theme',[['system',tr('Windows kabi','Same as Windows','Как в Windows')],['light',tr('Och','Light','Светлое')],['dark',tr('Qora','Dark','Тёмное')]]))),
+    h('div.card',null,row(tr('Til','Language','Язык'),tr('Dastur tili','Language of this app','Язык приложения'),pick('lang',[['system',tr('Windows kabi','Same as Windows','Как в Windows')],['uz','O‘zbekcha'],['ru','Русский'],['en','English']])),row(tr('Ko‘rinish','Appearance','Оформление'),tr('Och yoki qora rang','Light or dark colours','Светлые или тёмные цвета'),pick('theme',[['system',tr('Windows kabi','Same as Windows','Как в Windows')],['light',tr('Och','Light','Светлое')],['dark',tr('Qora','Dark','Тёмное')]])),updateRow(row)),
     h('h2.group',null,tr('Routerlar','Routers','Роутеры')),
     h('div.card.rows',null,...S.settings.routers.map(r=>{const cur=r.id===S.settings.current;return h('div.row',null,h('div',null,h('b',null,r.name),h('span.s',null,r.host+' · '+r.user)),cur?h('span.chip.me',null,tr('tanlangan','current','выбран')):[h('button.btn',{onclick:()=>resume(r.id)},tr('Ulanish','Connect','Подключить')),h('button.btn.bad',{onclick:()=>ask({title:tr(`“${r.name}” ro‘yxatdan o‘chirilsinmi?`,`Remove “${r.name}”?`,`Убрать «${r.name}» из списка?`),danger:true,ok:tr('O‘chirish','Remove','Убрать'),body:[h('p',null,tr('Saqlangan paroli ham o‘chadi. Routerning o‘zi o‘zgarmaydi.','Its saved password goes too. The router itself is not changed.','Сохранённый пароль тоже удалится. Сам роутер не изменится.'))],run:async()=>{S.settings=(await call('remove',{id:r.id})).settings},done:tr('Router ro‘yxatdan o‘chirildi.','Router removed.','Роутер убран из списка.')})},tr('O‘chirish','Remove','Убрать'))])})),
     h('div.tools',{style:'flex-wrap:wrap'},h('button.btn',{onclick:()=>{S.adding=true;S.error='';draw()}},tr('Router qo‘shish','Add a router','Добавить роутер')),h('button.btn',{onclick:()=>call('site')},tr('Router saytini ochish','Open the router’s site','Открыть сайт роутера')),
@@ -317,7 +338,7 @@ function loginScreen(){const p=S.adding?null:current(),busy=S.phase==='connectin
   const field=(k,label,type)=>h('label',null,h('span',null,label),h('input',{type,'data-k':'f'+k,value:f[k],disabled:busy,spellcheck:'false',autocomplete:'off',oninput:e=>{f[k]=e.target.value;S.retry='';if(k==='password')go.disabled=!f.password}}));
   const go=h('button.btn.main',{type:'submit',disabled:busy||!f.password},busy?tr('Ulanmoqda…','Connecting…','Подключение…'):tr('Kirish','Sign in','Войти'));
   return h('div.login',null,h('form',{onsubmit:e=>{e.preventDefault();if(f.password&&!busy){S.retry='';const a={...f,id:p?p.id:''};f.password='';enter(()=>call('signin',a))}}},
-    h('div',null,h('h1',null,S.adding?tr('Router qo‘shish','Add a router','Добавить роутер'):'My Router'),h('p',{style:'margin-top:8px'},tr('Huawei routeringizni kompyuterdan kuzating','See your home Huawei router from this PC','Ваш домашний роутер Huawei на этом компьютере'))),
+    updateCard(),h('div',null,h('h1',null,S.adding?tr('Router qo‘shish','Add a router','Добавить роутер'):'My Router'),h('p',{style:'margin-top:8px'},tr('Huawei routeringizni kompyuterdan kuzating','See your home Huawei router from this PC','Ваш домашний роутер Huawei на этом компьютере'))),
     field('name',tr('Nomi','Name','Имя'),'text'),field('host',tr('Router manzili','Router address','Адрес роутера'),'text'),field('user',tr('Foydalanuvchi','Username','Имя пользователя'),'text'),field('password',tr('Router paroli','Router password','Пароль роутера'),'password'),
     S.error&&S.error!=='start'&&h('p.err',{role:'alert'},errors(S.error)),
     h('div.acts',null,S.adding&&h('button.btn',{type:'button',disabled:busy,onclick:async()=>{S.adding=false;S.error='';S.form=null;const st=await call('state');S.phase=st.connected?'ready':'login';draw()}},tr('Bekor qilish','Cancel','Отмена')),S.retry&&!S.adding&&S.error&&S.error!=='signedout'&&h('button.btn',{type:'button',disabled:busy,onclick:()=>resume(S.retry)},tr('Qayta urinish','Try again','Повторить')),go),
@@ -328,7 +349,7 @@ function shell(){const r=current(),l=S.live,screens={status:statusScreen,devices
   return h('div.shell',null,h('nav',{'aria-label':'My Router'},h('div.who',null,h('b',null,r?r.name:'Router'),h('span',null,r?r.host:'')),
       ...SECTIONS().map(([id,t])=>h('button',{'data-k':'nav'+id,'aria-current':S.section===id?'page':null,onclick:()=>go(id)},icon(id),t,count[id]?h('em',null,String(count[id])):null)),
       h('div.foot',null,h('span.dot',{class:!l||S.error?'':l.wan.connected?'on':'off'}),h('div',null,h('b',null,S.error?tr('Router javob bermayapti','Router not answering','Роутер не отвечает'):!l?tr('Yuklanmoqda…','Loading…','Загрузка…'):l.wan.connected?tr('Internet bor','Online','Интернет есть'):tr('Internet yo‘q','Offline','Нет интернета')),l&&h('span',null,tr('Yangilandi ','Updated ','Обновлено ')+clock(l.time))))),
-    h('main',null,h('div.col',null,S.error&&h('div.card.warn',{role:'alert'},icon('warn'),h('div',null,h('h3',null,errors(S.error)),h('p',null,l?tr('Quyida oxirgi olingan ma’lumot turibdi.','Showing the last data received.','Показаны последние полученные данные.'):'')),h('button.btn',{onclick:loadAll},icon('refresh'),tr('Qayta urinish','Try again','Повторить'))),...screens[S.section]())))}
+    h('main',null,h('div.col',null,updateCard(),S.error&&h('div.card.warn',{role:'alert'},icon('warn'),h('div',null,h('h3',null,errors(S.error)),h('p',null,l?tr('Quyida oxirgi olingan ma’lumot turibdi.','Showing the last data received.','Показаны последние полученные данные.'):'')),h('button.btn',{onclick:loadAll},icon('refresh'),tr('Qayta urinish','Try again','Повторить'))),...screens[S.section]())))}
 
 function draw(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,sel=k&&a.type!=='checkbox'&&'selectionStart'in a?[a.selectionStart,a.selectionEnd]:null,m=document.querySelector('main'),top=m?m.scrollTop:0;
   if(S.phase==='ready'&&!S.adding)S.form=null;
@@ -343,7 +364,7 @@ const selecting=()=>{const x=getSelection();return x&&!x.isCollapsed};
 addEventListener('keydown',e=>{if(e.key==='F5'||(e.ctrlKey&&e.key.toLowerCase()==='r')){e.preventDefault();if(S.phase==='ready'&&!S.adding)loadAll()}});
 addEventListener('contextmenu',e=>{if(!e.target.closest('input,.sel'))e.preventDefault()});
 setInterval(()=>{if(S.adding||selecting())return;if(S.phase==='login'&&S.retry&&S.error==='unreachable')resume(S.retry);else loadLive()},20000);
-(async()=>{const st=await call('state');S.settings=st.settings;S.systemLang=st.systemLang;S.version=st.version;look();const r=current();if(r)resume(r.id).then(()=>{if(S.error==='signedout'){S.error='';draw()}});else{S.phase='login';draw()}})();
+(async()=>{const st=await call('state');S.settings=st.settings;S.systemLang=st.systemLang;S.version=st.version;S.update=st.update;S.allNews=st.allNews;look();if(st.news.length)showNews(st.news,()=>call('set',{key:'news',value:''}));const r=current();if(r)resume(r.id).then(()=>{if(S.error==='signedout'){S.error='';draw()}});else{S.phase='login';draw()}})();
 </script>
 </body>
 </html>
