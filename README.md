@@ -54,3 +54,7 @@ Natija: `My Router.app`. Tuzilma:
 | `docs` | Foydalanuvchi uchun qo'llanma va widget rasmlari |
 
 > `tools/dump_pages.py` router sahifalarini `dump/` papkasiga yozadi. Ularda Wi-Fi paroli va seriya raqami bo'ladi — `dump/` `.gitignore`da, uni hech qachon yuklamang.
+
+## Litsenziya
+
+[MIT](LICENSE) © 2026 Bahodir Hasanov
