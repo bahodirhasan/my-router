@@ -1,8 +1,12 @@
 # My Router
 
-### ⬇️ [Dasturni yuklab olish — My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip)
+### ⬇️ Mac: [My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip)
 
 *macOS uchun tayyor dastur. Yuklab oling → oching → Applications papkasiga ko'chiring → birinchi marta o'ng tugma → Ochish (Open).*
+
+### ⬇️ Windows: [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.3.1/My-Router-Windows.exe)
+
+*Yuklab oling → oching. Windows ogohlantirsa: More info → Run anyway. Faqat EG8145V5 routerida sinalgan. Batafsil: [windows/README.md](windows/README.md).*
 
 Uydagi **Huawei ONT routerni** (EG8145V5, HG8245 oilasi — optika/GPON orqali internet beradigan routerlar) Mac'dan boshqarish uchun dastur. Router saytiga kirmasdan hammasi bitta oynada.
 
@@ -10,7 +14,7 @@ Uydagi **Huawei ONT routerni** (EG8145V5, HG8245 oilasi — optika/GPON orqali i
 
 ![Widgetlar](docs/screenshots/tiles-m.png)
 
-## Yuklab olish
+## Yuklab olish (Mac)
 
 1. [**Releases**](../../releases/latest) bo'limidan `My-Router.zip` ni yuklab oling va oching.
 2. `My Router.app` ni **Applications** (Dasturlar) papkasiga ko'chiring.
@@ -18,7 +22,7 @@ Uydagi **Huawei ONT routerni** (EG8145V5, HG8245 oilasi — optika/GPON orqali i
 
 Talablar: macOS 14 (Sonoma) yoki yangisi. Apple Silicon va Intel Mac'larda ishlaydi.
 
-## Imkoniyatlar
+## Imkoniyatlar (Mac)
 
 - **Holat** — internet bor-yo'qligi (banner rangidan bilinadi), nechta qurilma ulangani, internet qancha vaqt uzilmay ishlagani, optik signal va harorat.
 - **Qurilmalar** — kim ulangan, qachondan beri; oflayn qurilmalar oxirgi marta qachon ko'ringani. Qurilmani **qayta nomlash** (nom routerning o'zida saqlanadi) va **Saralanganlar** ro'yxati.
@@ -46,6 +50,7 @@ Natija: `My Router.app`. Tuzilma:
 | `Widget` | WidgetKit kengaytmasi |
 | `icon` | Ilova belgisi va uni chizadigan skript |
 | `tools` | Router API'sini o'rganish uchun Python yordamchilari |
+| `windows` | Windows versiyasi (Rust), o'z README fayli bilan |
 | `docs` | Foydalanuvchi uchun qo'llanma va widget rasmlari |
 
 > `tools/dump_pages.py` router sahifalarini `dump/` papkasiga yozadi. Ularda Wi-Fi paroli va seriya raqami bo'ladi — `dump/` `.gitignore`da, uni hech qachon yuklamang.
