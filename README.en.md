@@ -39,7 +39,7 @@ If the router's web page is open at the same time, the two may sign each other o
 - **macOS only:** several routers in one app, favorite devices, and desktop widgets in three styles.
 - **Windows only:** a tray icon with a small status window.
 
-> **Windows note:** changing the home Wi-Fi name, password, channel or signal strength has so far been tested only against a simulated router, not a real one.
+> **Tested on real hardware:** the Windows app has been used with a real EG8145V5 router, including signing in, viewing status, blocking and unblocking a device, and creating and removing a guest network. Changing the home Wi-Fi name, password, channel or signal strength has so far been tested only against a simulated router.
 
 ## Privacy
 

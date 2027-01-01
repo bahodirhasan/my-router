@@ -19,7 +19,7 @@ Talab: 64 bitli Windows 11 yoki WebView2 o'rnatilgan Windows 10.
 - **Wi-Fi:** nom, parol, QR-kod, kanal, signal kuchi, mehmon tarmog'i.
 - Soat yonida belgi va kichik oyna. Til va mavzu Windows'ga ergashadi.
 
-Uy Wi-Fi'sining nomi, paroli, kanali va signal kuchini o'zgartirish hozircha faqat sinov routerida tekshirilgan, haqiqiy routerda hali emas.
+Dastur haqiqiy EG8145V5 routerida sinalgan: kirish, holatni ko'rish, qurilmani bloklash va qayta ochish, mehmon tarmog'ini yaratish va o'chirish ishlaydi. Uy Wi-Fi'sining nomi, paroli, kanali va signal kuchini o'zgartirish esa hozircha faqat sinov (soxta) routerida tekshirilgan.
 
 ## Manbadan yig'ish
 
