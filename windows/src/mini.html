@@ -12,7 +12,7 @@ main{flex:1;display:flex;flex-direction:column}
 </style></head><body><header><b id="n"></b><span id="u"></span></header><main id="m"></main>
 <script>
 document.body.onclick=()=>window.ipc.postMessage('open');
-function show(d){const uz=d.lang!=='en',t=(a,b)=>uz?a:b,rx=parseFloat(d.rx),c=parseFloat(d.temp);
+function show(d){const t=(uz,en,ru)=>({en,ru})[d.lang]||uz,rx=parseFloat(d.rx),c=parseFloat(d.temp);
 n.textContent=d.name;u.textContent=new Date(d.time*1000).toTimeString().slice(0,5);
-m.replaceChildren(...[['Internet',d.on?t('bor','on'):t('yo‘q','off'),d.on?'':'bad'],[t('Qurilmalar','Devices'),d.count,''],[t('Optik signal','Optical signal'),isNaN(rx)?'—':rx.toFixed(1).replace('-','−')+' dBm',rx<-27?'bad':rx<-25?'warn':''],[t('Harorat','Temperature'),isNaN(c)?'—':c+' °C',c>70?'bad':'']].map(([l,v,k])=>{const e=document.createElement('div');e.className='t '+k;const p=document.createElement('span');p.textContent=l;const s=document.createElement('strong');s.textContent=v;e.append(p,s);return e}))}
+m.replaceChildren(...[[t('Internet','Internet','Интернет'),d.on?t('bor','on','есть'):t('yo‘q','off','нет'),d.on?'':'bad'],[t('Qurilmalar','Devices','Устройства'),d.count,''],[t('Optik signal','Optical signal','Оптический сигнал'),isNaN(rx)?'—':rx.toFixed(1).replace('-','−')+' dBm',rx<-27?'bad':rx<-25?'warn':''],[t('Harorat','Temperature','Температура'),isNaN(c)?'—':c+' °C',c>70?'bad':'']].map(([l,v,k])=>{const e=document.createElement('div');e.className='t '+k;const p=document.createElement('span');p.textContent=l;const s=document.createElement('strong');s.textContent=v;e.append(p,s);return e}))}
 </script></body></html>

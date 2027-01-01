@@ -186,13 +186,19 @@ fn already_open() -> bool {
 /// Says why nothing opens, instead of ending silently.
 fn no_webview() -> ! {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
-    let text = if store::system_lang() == "uz" { "Microsoft Edge WebView2 Runtime topilmadi. Uni Microsoft saytidan o‘rnating." } else { "Microsoft Edge WebView2 Runtime was not found. Install it from Microsoft’s site." };
+    let text = match store::system_lang() {
+        "uz" => "Microsoft Edge WebView2 Runtime topilmadi. Uni Microsoft saytidan o‘rnating.",
+        "ru" => "Не найден Microsoft Edge WebView2 Runtime. Установите его с сайта Microsoft.",
+        _ => "Microsoft Edge WebView2 Runtime was not found. Install it from Microsoft’s site.",
+    };
     unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("My Router").as_ptr(), MB_ICONERROR); }
     std::process::exit(1)
 }
 
 fn theme(s: &str) -> Option<Theme> { match s { "dark" => Some(Theme::Dark), "light" => Some(Theme::Light), _ => None } }
-fn menu_words(lang: &str) -> (&'static str, &'static str) { if lang == "en" { ("Open My Router", "Exit") } else { ("My Router’ni ochish", "Chiqish") } }
+fn menu_words(lang: &str) -> (&'static str, &'static str) {
+    match lang { "en" => ("Open My Router", "Exit"), "ru" => ("Открыть My Router", "Выход"), _ => ("My Router’ni ochish", "Chiqish") }
+}
 
 fn main() {
     if already_open() { return }
@@ -253,9 +259,11 @@ fn main() {
                 let hint = match &v {
                     Some(v) => {
                         let _ = small_view.evaluate_script(&format!("show({v})"));
-                        match (v["lang"] == "en", v["on"] == true) {
-                            (true, on) => format!("My Router: internet {}, {} devices", if on { "on" } else { "off" }, v["count"]),
-                            (false, on) => format!("My Router: internet {}, {} ta qurilma", if on { "bor" } else { "yo‘q" }, v["count"]),
+                        let on = v["on"] == true;
+                        match v["lang"].as_str() {
+                            Some("en") => format!("My Router: internet {}, {} devices", if on { "on" } else { "off" }, v["count"]),
+                            Some("ru") => format!("My Router: интернет {}, устройств: {}", if on { "есть" } else { "нет" }, v["count"]),
+                            _ => format!("My Router: internet {}, {} ta qurilma", if on { "bor" } else { "yo‘q" }, v["count"]),
                         }
                     }
                     None => { small.set_visible(false); "My Router".into() }

@@ -13,14 +13,14 @@ impl Default for Settings {
     fn default() -> Self { Settings { lang: "system".into(), theme: "system".into(), routers: vec![], current: String::new(), favorites: BTreeSet::new(), last_seen: BTreeMap::new() } }
 }
 
-/// The language Windows shows its own menus in: Uzbek if it is Uzbek, English for anything else.
+/// The language Windows shows its own menus in: Uzbek, Russian, or English for anything else.
 pub fn system_lang() -> &'static str { lang_of(unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() }) }
-fn lang_of(id: u16) -> &'static str { if id & 0x3ff == 0x43 { "uz" } else { "en" } } // the low 10 bits name the language, 0x43 is Uzbek
+fn lang_of(id: u16) -> &'static str { match id & 0x3ff { 0x43 => "uz", 0x19 => "ru", _ => "en" } } // the low 10 bits name the language
 
 fn file() -> PathBuf { PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("My Router").join("settings.json") }
 
 impl Settings {
-    /// "uz" or "en", with "system" looked up.
+    /// "uz", "ru" or "en", with "system" looked up.
     pub fn language(&self) -> &str { if self.lang == "system" { system_lang() } else { &self.lang } }
     pub fn load() -> Settings { std::fs::read(file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default() }
     /// Writes a new file first, so a power cut cannot leave a half-written one.
@@ -64,7 +64,7 @@ mod tests {
     #[test]
     fn follows_the_windows_language() {
         assert_eq!((super::lang_of(0x0443), super::lang_of(0x0843)), ("uz", "uz"));
-        assert_eq!((super::lang_of(0x0409), super::lang_of(0x0419)), ("en", "en"));
+        assert_eq!((super::lang_of(0x0409), super::lang_of(0x0407), super::lang_of(0x0419)), ("en", "en", "ru"));
     }
     use super::*;
     #[test]

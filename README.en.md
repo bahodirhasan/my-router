@@ -2,14 +2,14 @@
 
 [O'zbekcha](README.md) | **English**
 
-My Router is a free, open-source desktop app for managing a home **Huawei ONT router**, the kind many fiber (GPON) providers install. See who is connected, block devices and manage Wi-Fi without opening the router's web page. Available for macOS and Windows, in English and Uzbek.
+My Router is a free, open-source desktop app for managing a home **Huawei ONT router**, the kind many fiber (GPON) providers install. See who is connected, block devices and manage Wi-Fi without opening the router's web page. Available for macOS and Windows, in English and Uzbek (the Windows app also has Russian).
 
 ## Download
 
 | System | File | Requirements |
 |---|---|---|
 | **macOS** | [My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip) | macOS 14 or later, Apple Silicon or Intel |
-| **Windows** | [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.3.1/My-Router-Windows.exe) | 64-bit Windows 11, or Windows 10 with WebView2 |
+| **Windows** | [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.4.0/My-Router-Windows.exe) | 64-bit Windows 11, or Windows 10 with WebView2 |
 
 ![My Router widget showing internet status, connected devices, optical signal and temperature](docs/screenshots/tiles-m.png)
 
