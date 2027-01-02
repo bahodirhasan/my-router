@@ -6,7 +6,7 @@
 
 *macOS uchun tayyor dastur. Yuklab oling → oching → Applications papkasiga ko'chiring → birinchi marta o'ng tugma → Ochish (Open).*
 
-### ⬇️ Windows: [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.6.0/My-Router-Windows.exe)
+### ⬇️ Windows: [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.7.0/My-Router-Windows.exe)
 
 *Yuklab oling → oching → “O'rnatilsinmi?” savoliga rozi bo'ling. Windows ogohlantirsa: More info → Run anyway. Faqat EG8145V5 routerida sinalgan. Batafsil: [windows/README.md](windows/README.md).*
 

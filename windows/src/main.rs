@@ -1,8 +1,8 @@
 //! My Router for Windows: one window, a page for the screens, and one worker that talks to the router.
 #![windows_subsystem = "windows"]
-use my_router::{install::{self, Place}, net, router::{Error, Router, WlanChange}, store::{self, Profile, Settings}, update};
+use my_router::{install::{self, Place}, net, router::{Error, Router, WlanChange}, speed, store::{self, Profile, Settings}, update};
 use serde_json::{json, Value};
-use std::{sync::{mpsc, Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{sync::{atomic::{AtomicBool, Ordering::SeqCst}, mpsc, Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use tao::{dpi::{LogicalSize, PhysicalPosition}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows}, window::{Icon, Theme, WindowBuilder}};
 use tray_icon::{menu::{Menu, MenuEvent, MenuItem}, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -24,7 +24,7 @@ enum ToUi {
 enum Job { Call(String), Quit(mpsc::Sender<()>) }
 
 /// Everything that touches the router or the settings happens here, one call at a time.
-struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi>, window: isize, update: Arc<Mutex<Update>>, check: mpsc::Sender<()> }
+struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi>, window: isize, update: Arc<Mutex<Update>>, check: mpsc::Sender<()>, measuring: Arc<AtomicBool> }
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -67,6 +67,16 @@ fn news(seen: &str) -> Vec<Value> {
     let all: Vec<Value> = serde_json::from_str(include_str!("changes.json")).expect("changes.json");
     let after = |v: &Value| update::numbers(v["version"].as_str().unwrap_or("")) > update::numbers(seen);
     all.into_iter().filter(after).collect()
+}
+
+/// Measures the internet speed beside the worker, so that the router is still checked meanwhile.
+fn measure_speed(busy: Arc<AtomicBool>, ui: EventLoopProxy<ToUi>) {
+    if busy.swap(true, SeqCst) { return }
+    std::thread::spawn(move || {
+        let tell = |v: Value| { let _ = ui.send_event(ToUi::Script(format!("speedState({v})"))); };
+        if speed::measure(speed::SERVERS, Default::default(), |s| tell(json!(s))).is_none() { tell(json!({ "phase": "failed" })) }
+        busy.store(false, SeqCst);
+    });
 }
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) }
@@ -163,6 +173,7 @@ impl Worker {
                 self.settings.save();
                 Ok(self.state())
             }
+            "speedtest" => { measure_speed(self.measuring.clone(), self.ui.clone()); Ok(Value::Null) }
             "checkupdate" => { let _ = self.check.send(()); Ok(Value::Null) }
             "installupdate" => {
                 let s = self.update.lock().unwrap();
@@ -355,7 +366,7 @@ fn main() {
     let found = Arc::new(Mutex::new(Update::default()));
     let (state, p) = (found.clone(), events.create_proxy());
     std::thread::spawn(move || watch_updates(state, asked, p));
-    let worker = Worker { settings, router: None, ui: events.create_proxy(), window: window.hwnd(), update: found, check };
+    let worker = Worker { settings, router: None, ui: events.create_proxy(), window: window.hwnd(), update: found, check, measuring: Default::default() };
     std::thread::spawn(move || worker.run(queue));
 
     let mut context = WebContext::new(Some(data_dir()));

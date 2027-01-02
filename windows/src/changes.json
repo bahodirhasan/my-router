@@ -1,4 +1,8 @@
 [
+  { "version": "0.7.0",
+    "uz": ["Internet tezligini o‘lchash mumkin: Holat → Tezlikni o‘lchash. Yuklab olish, yuborish tezligi va kechikish ko‘rsatiladi."],
+    "en": ["You can measure your internet speed: Status → Measure the speed. It shows download, upload and delay."],
+    "ru": ["Можно измерить скорость интернета: Состояние → Измерить скорость. Показываются загрузка, отдача и задержка."] },
   { "version": "0.6.0",
     "uz": ["Dastur endi kompyuterga o‘rnatiladi: Start menyusida va o‘rnatilgan dasturlar ro‘yxatida turadi.", "Uni Windows sozlamalaridan o‘chirish mumkin.", "Parol yozilganda ko‘zcha tugmasi uni ko‘rsatadi.", "Saqlangan router parolini Windows PIN kodi bilan ko‘rish mumkin.", "Parol unutilganda nima qilish kirish oynasida yozilgan."],
     "en": ["The app is now installed on the computer: it is in the Start menu and in the list of installed apps.", "It can be uninstalled from Windows Settings.", "An eye button shows the password as you type it.", "You can view the saved router password with your Windows PIN.", "The sign-in screen explains what to do if you forgot the password."],

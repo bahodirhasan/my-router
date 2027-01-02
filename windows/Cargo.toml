@@ -1,6 +1,6 @@
 [package]
 name = "my-router"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "My Router for Windows: see a home Huawei ONT router in one window"
 

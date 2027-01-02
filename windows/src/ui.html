@@ -50,6 +50,7 @@ main{overflow:auto;padding:24px;min-width:0}
 .card h3{font-size:14px;font-weight:600;display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .metric .num{font-size:28px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
 .metric .num small{font-size:14px;color:var(--ink2);font-weight:400;margin-left:4px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.speed .top{display:flex;align-items:center;gap:16px}.speed .top>div{flex:1}.speed .top h3{margin-bottom:4px}.speed .top p,.speed>p{color:var(--ink2)}.speed .three{margin-top:16px}.speed>p{font-size:12px;margin-top:12px}
 .metric p{color:var(--ink2)}.metric .n{font-size:12px}
 .metric .n.warnc{color:var(--warn)}.metric .n.badc{color:var(--bad)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px 24px;margin:0}
@@ -131,7 +132,7 @@ function call(cmd,args={}){return new Promise((ok,no)=>{const id=nextId++;waitin
 function reply(m){const w=waiting.get(m.id);waiting.delete(m.id);if(w)m.error?w[1](m.error):w[0](m.data)}
 
 // ---- State ------------------------------------------------------------------
-const S={systemLang:'en',settings:{lang:'system',theme:'system',routers:[],favorites:[],current:''},phase:'start',retry:'',section:'status',live:null,rest:null,error:'',history:[],busy:false,adding:false,search:'',offline:true,picked:null,shown:new Set(),qr:{},update:{phase:'',version:''},later:'',installing:false,updateFailed:false,allNews:[]};
+const S={systemLang:'en',settings:{lang:'system',theme:'system',routers:[],favorites:[],current:''},phase:'start',retry:'',section:'status',live:null,rest:null,error:'',history:[],busy:false,adding:false,search:'',offline:true,picked:null,shown:new Set(),qr:{},update:{phase:'',version:''},later:'',installing:false,speed:null,updateFailed:false,allNews:[]};
 const lang=()=>S.settings.lang==='system'?S.systemLang:S.settings.lang;
 const tr=(uz,en,ru)=>({en,ru})[lang()]||uz;
 const current=()=>S.settings.routers.find(r=>r.id===S.settings.current)||S.settings.routers[0];
@@ -287,12 +288,28 @@ const facts=rows=>h('dl',null,...rows.flatMap(([k,v])=>[h('dt',null,k),h('dd.sel
 const loading=()=>h('div.card.empty',{role:'status'},tr('Yuklanmoqda…','Loading…','Загрузка…'));
 const speed=m=>!m?'—':m>=1000?(m/1000).toLocaleString(lang()==='en'?'en':'ru',{maximumFractionDigits:1})+tr(' Gbit/s',' Gbit/s',' Gbit/s'):m+' Mbit/s';
 
+/// The internet speed: measured only when asked, because it uses data.
+const measuring=()=>S.speed&&!['done','failed'].includes(S.speed.phase);
+function measureSpeed(){if(measuring())return;S.speed={phase:'search'};redrawSpeed();call('speedtest')}
+function speedState(x){if(x.phase==='done'){x.time=Date.now()/1000;const l=S.live&&S.live.links.find(l=>l.used);x.wifi=!!l&&!l.cable}S.speed=x;redrawSpeed()}
+function redrawSpeed(){const e=document.getElementById('speed');if(!e)return;const had=e.contains(document.activeElement);e.replaceWith(speedCard());if(had){const b=document.querySelector('#speed button');if(b)b.focus({preventScroll:true})}}
+function speedCard(){const x=S.speed,busy=measuring(),num=v=>v==null?'—':v.toLocaleString(lang()==='en'?'en':'ru',{maximumFractionDigits:v<10?1:0});
+  const cell=(t,v,u)=>h('div.metric',null,h('p',null,t),h('div.num',null,num(v),h('small',null,u)));
+  const text=!x?tr('Yuklab olish, yuborish va kechikish. 20 soniyacha davom etadi, bir necha yuz MB sarflashi mumkin.','Download, upload and delay. Takes about 20 seconds and can use a few hundred MB.','Загрузка, отдача и задержка. Занимает около 20 секунд и может израсходовать несколько сотен МБ.'):
+    {search:tr('Yaqin serverlar qidirilmoqda…','Looking for nearby servers…','Поиск ближайших серверов…'),down:tr('Yuklab olish o‘lchanmoqda…','Measuring the download…','Измеряется загрузка…'),up:tr('Yuborish o‘lchanmoqda…','Measuring the upload…','Измеряется отдача…'),
+     failed:tr('O‘lchab bo‘lmadi. Internet borligini tekshirib, qayta urinib ko‘ring.','Could not measure. Check that the internet works and try again.','Не удалось измерить. Проверьте, есть ли интернет, и повторите.')}[x.phase]||tr(`${clock(x.time)} da o‘lchandi, ${num(x.used/1e6)} MB sarflandi`,`Measured at ${clock(x.time)}, used ${num(x.used/1e6)} MB`,`Измерено в ${clock(x.time)}, израсходовано ${num(x.used/1e6)} МБ`);
+  return h('div.card.speed',{id:'speed'},h('div.top',null,h('div',null,h('h3',null,tr('Internet tezligi','Internet speed','Скорость интернета')),h('p',{role:'status',class:x&&x.phase==='failed'?'err':''},text)),
+      h('button.btn',{class:x?'':'main','data-k':'speed','aria-disabled':busy?'true':null,style:busy?'opacity:.55;cursor:default':null,onclick:measureSpeed},busy?tr('O‘lchanmoqda…','Measuring…','Измерение…'):x?tr('Qayta o‘lchash','Measure again','Измерить снова'):tr('Tezlikni o‘lchash','Measure the speed','Измерить скорость'))),
+    x&&x.phase!=='failed'&&h('div.three',null,cell(tr('Yuklab olish','Download','Загрузка'),x.down,'Mbit/s'),cell(tr('Yuborish','Upload','Отдача'),x.up,'Mbit/s'),cell(tr('Kechikish','Delay','Задержка'),x.ping,tr('ms','ms','мс'))),
+    x&&x.phase==='done'&&h('p',null,tr('Serverlar chet elda, shuning uchun kechikish mahalliy saytlarnikidan katta.','The servers are abroad, so the delay is longer than for local sites.','Серверы находятся за рубежом, поэтому задержка больше, чем у местных сайтов.')+(x.wifi?tr(' O‘lchov Wi-Fi orqali bo‘ldi: kabelda tezlik yuqoriroq bo‘lishi mumkin.',' Measured over Wi-Fi: a cable may be faster.',' Измерено по Wi-Fi: по кабелю скорость может быть выше.'):'')))}
+
 function statusScreen(){const l=S.live,on=l&&l.wan.connected,out=[];
   const n=l?l.devices.filter(d=>d.online).length:0;
   out.push(h('div.card.hero',{class:l?(on?'on':'off'):''},h('div',null,h('h1',null,!l?tr('Yuklanmoqda…','Loading…','Загрузка…'):on?tr('Internet bor','Internet is on','Интернет есть'):tr('Internet yo‘q','Internet is off','Интернета нет')),
     l&&h('button',{onclick:()=>go('devices')},tr(`${n} ta qurilma ulangan`,`${n} devices connected`,`Подключено устройств: ${n}`)),
     l&&h('p',null,on?(l.wan.uptime?tr(`${duration(l.wan.uptime)} uzilmasdan ishlayapti`,`Running without a drop for ${duration(l.wan.uptime)}`,`Работает без обрывов ${duration(l.wan.uptime)}`):''):tr('Router provayderga ulana olmayapti','The router can’t reach your provider','Роутер не может связаться с провайдером')))));
   if(!l)return out;
+  out.push(speedCard());
   const slow=l.links.find(x=>x.cable&&x.mbps&&x.mbps<=100);
   if(slow){const other=l.links.find(x=>!x.cable);out.push(h('div.card.warn',null,icon('warn'),h('div',null,h('h3',null,tr(`Kabel sekin ulangan: ${slow.mbps} Mbit/s`,`The cable is joined at a slow speed: ${slow.mbps} Mbit/s`,`Кабель работает медленно: ${slow.mbps} Mbit/s`)),
     h('p',null,tr('Yaxshi kabel 1 Gbit/s beradi. Uni ikkala tomondan qayta tiqing yoki routerning boshqa portiga ulang. O‘zgarmasa, kabelni almashtiring: Cat5e yoki Cat6, 8 simli.','A good cable gives 1 Gbit/s. Replug both ends or try another port on the router. If nothing changes, replace the cable with an 8-wire Cat5e or Cat6 one.','Хороший кабель даёт 1 Gbit/s. Переподключите его с обоих концов или попробуйте другой порт роутера. Если не поможет, замените кабель на 8-жильный Cat5e или Cat6.')+(slow.used&&other?tr(' Hozir internet shu kabel orqali kelyapti.',' Your internet is using this cable now.',' Сейчас интернет идёт через этот кабель.'):'')))))}

@@ -6,7 +6,7 @@ Uydagi **Huawei EG8145V5** routerni Windows kompyuterdan boshqarish dasturi. Bit
 
 ## Ishga tushirish
 
-1. [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.6.0/My-Router-Windows.exe) faylini yuklab oling.
+1. [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.7.0/My-Router-Windows.exe) faylini yuklab oling.
 2. Oching. Dastur imzolanmagan, shuning uchun Windows bir marta ogohlantiradi: **More info → Run anyway**.
 3. “My Router bu kompyuterga o'rnatilsinmi?” savoliga rozi bo'ling. Dastur Start menyusida paydo bo'ladi, yuklab olingan fayl esa endi kerak emas.
 4. Routerning login va parolini yozing. Parol Windows Credential Manager'da saqlanadi va faqat routerga yuboriladi.
@@ -18,6 +18,7 @@ Talab: 64 bitli Windows 11 yoki WebView2 o'rnatilgan Windows 10.
 ## Imkoniyatlar
 
 - **Holat:** internet, optik signal, harorat, kabel va Wi-Fi tezligi.
+- **Tezlik:** tugma bosilganda yuklab olish, yuborish tezligi va kechikishni o'lchaydi. Buning uchun ochiq [LibreSpeed](https://librespeed.org) serverlaridan foydalanadi, bitta o'lchov bir necha yuz MB sarflashi mumkin.
 - **Qurilmalar:** kim ulangan, nomini o'zgartirish, bloklash va qayta ochish.
 - **Wi-Fi:** nom, parol, QR-kod, kanal, signal kuchi, mehmon tarmog'i.
 - **Parol:** ko'zcha tugmasi, saqlangan parolni Windows PIN kodi bilan ko'rish, unutilganda nima qilish haqida yordam.

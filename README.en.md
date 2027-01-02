@@ -9,7 +9,7 @@ My Router is a free, open-source desktop app for managing a home **Huawei ONT ro
 | System | File | Requirements |
 |---|---|---|
 | **macOS** | [My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip) | macOS 14 or later, Apple Silicon or Intel |
-| **Windows** | [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.6.0/My-Router-Windows.exe) | 64-bit Windows 11, or Windows 10 with WebView2 |
+| **Windows** | [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.7.0/My-Router-Windows.exe) | 64-bit Windows 11, or Windows 10 with WebView2 |
 
 ![My Router widget showing internet status, connected devices, optical signal and temperature](docs/screenshots/tiles-m.png)
 
