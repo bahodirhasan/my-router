@@ -81,6 +81,10 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
 .net h3{flex-wrap:wrap}
 .qr{width:136px;flex:none;text-align:center;color:var(--ink2);font-size:12px}
 .qr svg{width:136px;height:136px;background:#fff;border-radius:4px;padding:10px;display:block;margin-bottom:6px}
+input::-ms-reveal{display:none}
+.eye{position:relative}.eye input{padding-right:44px}
+.eye button{position:absolute;right:1px;top:1px;bottom:1px;width:38px;display:grid;place-items:center;border-radius:3px;color:var(--ink2)}.eye button:hover:enabled{background:var(--hover)}.eye button:disabled{opacity:.55;cursor:default}
+.linkb{color:var(--link)}.linkb:hover{text-decoration:underline}
 .pw{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .pw button{color:var(--link)}.pw button:hover{text-decoration:underline}
 .mono{font-family:"Cascadia Mono",Consolas,monospace}
@@ -144,6 +148,8 @@ const errors=k=>({
   gone:tr('Router buni endi ko‘rsatmayapti. Ma’lumotni yangilab, qayta urinib ko‘ring.','The router no longer lists this. Refresh and try again.','Роутер больше этого не показывает. Обновите данные и попробуйте снова.'),
   notsaved:tr('Router javob berdi, lekin o‘zgarish saqlangani ko‘rinmadi. Yangilab tekshiring.','The router answered, but the change does not show. Refresh to check.','Роутер ответил, но изменения не видно. Обновите данные и проверьте.'),
   noroom:tr('Router yangi tarmoq qo‘shmadi. Tarmoqlar soni chegaraga yetgan bo‘lishi mumkin.','The router did not add a network. It may have reached its limit.','Роутер не добавил сеть. Возможно, достигнут предел их числа.'),
+  nopassword:tr('Bu router uchun saqlangan parol yo‘q.','No password is saved for this router.','Для этого роутера нет сохранённого пароля.'),
+  nopin:tr('Parolni ko‘rsatish uchun avval Windows PIN kodini o‘rnating: Settings → Accounts → Sign-in options.','To show the password, first set up a Windows PIN: Settings → Accounts → Sign-in options.','Чтобы показать пароль, сначала задайте ПИН-код Windows: Параметры → Учётные записи → Варианты входа.'),
   invalid:tr('Nom 1–32 belgi, parol 8–63 ta lotin harfi, raqam yoki belgi bo‘lishi kerak.','The name needs 1–32 characters, the password 8–63 plain letters, digits or symbols.','Имя: 1–32 символа, пароль: 8–63 латинские буквы, цифры или знаки.')
 }[k]||tr('Router xato qaytardi: ','The router returned an error: ','Роутер вернул ошибку: ')+k.replace('http','HTTP '));
 
@@ -154,7 +160,7 @@ function h(tag,props,...kids){const [t,...cls]=tag.split('.');const e=document.c
   e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 function s(tag,props,...kids){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(props||{}))e.setAttribute(k,v);e.append(...kids);return e}
 // Windows' own icon font.
-const ICON={status:0xE9D9,devices:0xE772,wifi:0xE701,blocked:0xE733,system:0xE713,phone:0xE8EA,computer:0xE977,tablet:0xE70A,tv:0xE7F4,watch:0xE916,home:0xE80F,speaker:0xE7F5,printer:0xE749,camera:0xE714,game:0xE7FC,cable:0xE839,refresh:0xE72C,pen:0xE70F,star:0xE734,starOn:0xE735,warn:0xE7BA};
+const ICON={status:0xE9D9,devices:0xE772,wifi:0xE701,blocked:0xE733,system:0xE713,phone:0xE8EA,computer:0xE977,tablet:0xE70A,tv:0xE7F4,watch:0xE916,home:0xE80F,speaker:0xE7F5,printer:0xE749,camera:0xE714,game:0xE7FC,cable:0xE839,refresh:0xE72C,pen:0xE70F,star:0xE734,starOn:0xE735,warn:0xE7BA,show:0xE7B3,hide:0xED1A};
 const icon=n=>h('span.i',{'aria-hidden':'true'},String.fromCharCode(ICON[n]));
 const dash=v=>v||'—';
 function duration(x){const d=Math.floor(x/86400),H=Math.floor(x%86400/3600),m=Math.floor(x%3600/60);return d?tr(`${d} kun ${H} soat`,`${d} d ${H} h`,`${d} д ${H} ч`):H?tr(`${H} soat ${m} daqiqa`,`${H} h ${m} min`,`${H} ч ${m} мин`):tr(`${m} daqiqa`,`${m} min`,`${m} мин`)}
@@ -203,6 +209,10 @@ function ask({title,body=[],ok,danger,ready=()=>true,run,done}){
     h('h2',null,title),...body,err,h('div.acts',null,no,yes)));
   document.body.append(d);check();d.showModal();const f=d.querySelector('input,select');if(danger)no.focus();else if(f){f.focus();if(f.select)f.select()}return d}
 const field=(label,input,hint)=>h('label.f',null,h('span',null,label),input,hint&&h('small',null,hint));
+/// A password box with an eye button that shows or hides what is typed.
+function withEye(input,open,changed){const b=h('button',{type:'button','aria-label':tr('Parolni ko‘rsatish','Show the password','Показать пароль'),disabled:input.disabled,onmousedown:e=>e.preventDefault(),onclick:()=>{set(input.type==='password');if(changed)changed(input.type==='text')}});
+  const set=x=>{input.type=x?'text':'password';b.setAttribute('aria-pressed',x);b.title=x?tr('Yashirish','Hide','Скрыть'):tr('Ko‘rsatish','Show','Показать');b.replaceChildren(icon(x?'hide':'show'))};set(!!open);input.spellcheck=false;
+  return h('div.eye',null,input,b)}
 const pick=(v,opts)=>h('select',null,...opts.map(([x,t])=>h('option',{value:String(x),selected:String(x)===String(v)},t)));
 const bytes=x=>new TextEncoder().encode(x).length;
 const goodName=x=>x.trim()&&bytes(x)<=32,goodPass=x=>/^[ -~]{8,63}$/.test(x);
@@ -217,14 +227,14 @@ function blockDevices(list){const one=list.length===1,t=one?tr(`“${name(list[0
     run:async()=>{while(left.length){await call('block',{mac:left[0].mac,name:name(left[0])});left.shift()}S.picked=null},done:one?tr('Qurilma bloklandi.','Device blocked.','Устройство заблокировано.'):tr('Qurilmalar bloklandi.','Devices blocked.','Устройства заблокированы.')})}
 function unblock(b,n){ask({title:tr(`“${n}” blokdan chiqarilsinmi?`,`Unblock “${n}”?`,`Разблокировать «${n}»?`),ok:tr('Blokdan chiqarish','Unblock','Разблокировать'),run:()=>call('unblock',{mac:b.mac,wifi:b.wifi}),done:tr('Blokdan chiqarildi.','Unblocked.','Разблокировано.')})}
 function editWlan(w){const n=h('input',{type:'text',value:w.ssid}),p=h('input',{type:'password',value:w.password,autocomplete:'off'}),on=h('input',{type:'checkbox',checked:w.enabled}),vis=h('input',{type:'checkbox',checked:w.advertised}),m=h('input',{type:'number',min:1,max:32,value:w.maxClients,style:'width:100px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 12px'});
-  const show=h('input',{type:'checkbox',onchange:e=>{p.type=e.target.checked?'text':'password'}}),max=()=>+m.value,same=()=>n.value===w.ssid&&p.value===w.password&&on.checked===w.enabled&&vis.checked===w.advertised&&max()===w.maxClients;
+  const max=()=>+m.value,same=()=>n.value===w.ssid&&p.value===w.password&&on.checked===w.enabled&&vis.checked===w.advertised&&max()===w.maxClients;
   ask({title:tr(`“${w.ssid}” sozlamalari`,`“${w.ssid}” settings`,`Настройки «${w.ssid}»`),ok:tr('Saqlash','Save','Сохранить'),ready:()=>goodName(n.value)&&goodPass(p.value)&&max()>=1&&max()<=32&&!same(),
-    body:[field(tr('Tarmoq nomi','Network name','Имя сети'),n),field(tr('Parol','Password','Пароль'),p,tr('8–63 ta lotin harfi, raqam yoki belgi','8–63 plain letters, digits or symbols','8–63 латинские буквы, цифры или знаки')),h('label.ck',null,show,tr('Parolni ko‘rsatish','Show the password','Показать пароль')),h('label.ck',null,on,tr('Tarmoq yoqilgan','Network is on','Сеть включена')),h('label.ck',null,vis,tr('Tarmoqlar ro‘yxatida ko‘rinsin','Show in network lists','Показывать в списке сетей')),field(tr('Ko‘pi bilan nechta qurilma','Most devices at once','Максимум устройств'),m),
+    body:[field(tr('Tarmoq nomi','Network name','Имя сети'),n),field(tr('Parol','Password','Пароль'),withEye(p),tr('8–63 ta lotin harfi, raqam yoki belgi','8–63 plain letters, digits or symbols','8–63 латинские буквы, цифры или знаки')),h('label.ck',null,on,tr('Tarmoq yoqilgan','Network is on','Сеть включена')),h('label.ck',null,vis,tr('Tarmoqlar ro‘yxatida ko‘rinsin','Show in network lists','Показывать в списке сетей')),field(tr('Ko‘pi bilan nechta qurilma','Most devices at once','Максимум устройств'),m),
       w.security!=='11i'&&w.security!=='WPA2'&&note(tr('Saqlansa, himoya WPA2 ga o‘tadi.','Saving switches the security to WPA2.','При сохранении защита сменится на WPA2.')),cutNote()].filter(Boolean),
     run:()=>call('wlan',{instance:w.instance,old:w.ssid,ssid:n.value,password:p.value,enabled:on.checked,advertised:vis.checked,max:max()}),done:tr('Tarmoq saqlandi.','Network saved.','Сеть сохранена.')})}
 function addGuest(){const abc='abcdefghjkmnpqrstuvwxyz23456789',rnd=[];while(rnd.length<10){const b=crypto.getRandomValues(new Uint8Array(1))[0];if(b<abc.length*8)rnd.push(abc[b%abc.length])}
   const n=h('input',{type:'text',value:tr('Mehmonlar','Guests','Гости')}),p=h('input',{type:'text',value:rnd.join(''),class:'mono'}),b=pick('2',[['2',tr('2.4 GHz (uzoqqa yetadi)','2.4 GHz (longer range)','2.4 GHz (дальше)')],['5',tr('5 GHz (tezroq)','5 GHz (faster)','5 GHz (быстрее)')]]),m=pick(5,[1,2,3,5,8,10,16,32].map(x=>[x,String(x)]));
-  ask({title:tr('Mehmon tarmog‘i yaratish','Create a guest network','Создать гостевую сеть'),ok:tr('Yaratish','Create','Создать'),ready:()=>goodName(n.value)&&goodPass(p.value),body:[h('p',null,tr('Mehmonlar alohida nom va parol bilan ulanadi, uy Wi-Fi parolingizni bilmaydi.','Guests join with their own name and password and never learn your home one.','Гости подключаются к отдельной сети со своим паролем и не узнают пароль домашней.')),field(tr('Tarmoq nomi','Network name','Имя сети'),n),field(tr('Parol','Password','Пароль'),p),field(tr('Diapazon','Band','Диапазон'),b),field(tr('Ko‘pi bilan nechta qurilma','Most devices at once','Максимум устройств'),m),bandNote(tr('Tanlangan diapazondagi','The chosen band’s','выбранного диапазона'))],
+  ask({title:tr('Mehmon tarmog‘i yaratish','Create a guest network','Создать гостевую сеть'),ok:tr('Yaratish','Create','Создать'),ready:()=>goodName(n.value)&&goodPass(p.value),body:[h('p',null,tr('Mehmonlar alohida nom va parol bilan ulanadi, uy Wi-Fi parolingizni bilmaydi.','Guests join with their own name and password and never learn your home one.','Гости подключаются к отдельной сети со своим паролем и не узнают пароль домашней.')),field(tr('Tarmoq nomi','Network name','Имя сети'),n),field(tr('Parol','Password','Пароль'),withEye(p,true)),field(tr('Diapazon','Band','Диапазон'),b),field(tr('Ko‘pi bilan nechta qurilma','Most devices at once','Максимум устройств'),m),bandNote(tr('Tanlangan diapazondagi','The chosen band’s','выбранного диапазона'))],
     run:()=>call('guest',{ssid:n.value,password:p.value,five:b.value==='5',max:+m.value}),done:tr('Mehmon tarmog‘i yaratildi.','Guest network created.','Гостевая сеть создана.')})}
 function deleteWlan(w){ask({title:tr(`“${w.ssid}” o‘chirib tashlansinmi?`,`Delete “${w.ssid}”?`,`Удалить «${w.ssid}»?`),danger:true,ok:tr('O‘chirib tashlash','Delete','Удалить'),body:[h('p',null,tr('Unga ulangan qurilmalar uziladi. Tarmoqni keyin yangidan yaratish mumkin.','Devices on it will drop. You can create the network again later.','Устройства в ней отключатся. Сеть можно будет создать заново.')),bandNote(w.band)],run:()=>call('delwlan',{instance:w.instance,ssid:w.ssid}),done:tr('Tarmoq o‘chirildi.','Network deleted.','Сеть удалена.')})}
 function editRadio(r){const five=r.band==='5 GHz',withNow=(o,v)=>o.some(x=>x[0]===v)?o:[...o,[v,String(v)]];
@@ -247,9 +257,27 @@ function updateRow(row){const p=S.update.phase,v=S.update.version,busy=p==='chec
   return row(tr('Yangilanish','Updates','Обновления'),text,h('div.acts2',{style:'margin:0;flex:none'},h('button.btn',{'data-k':'news',onclick:()=>showNews(S.allNews)},tr('Nima yangi','What’s new','Что нового')),
     p==='ready'?[S.updateFailed&&siteButton(),installButton('update2')]:h('button.btn',{'data-k':'check',disabled:busy,onclick:()=>call('checkupdate')},tr('Tekshirish','Check','Проверить'))))}
 /// Tells what has changed. `done` runs when it is closed.
-function showNews(list,done){const close=h('button.btn.main',{type:'button',onclick:()=>{d.close()}},tr('Tushunarli','OK','Понятно')),title=tr('Nima yangi','What’s new','Что нового');
-  const d=h('dialog',{'aria-label':title,onclose:()=>{d.remove();if(done)done()}},h('form',null,h('h2',null,title),...list.flatMap(v=>[h('h3',null,'My Router '+v.version),h('ul',null,...v[lang()].map(t=>h('li',null,t)))]),h('div.acts',null,close)));
-  document.body.append(d);d.showModal();close.focus()}
+/// A dialog that only tells something.
+function tell(title,body,done){const close=h('button.btn.main',{type:'button',onclick:()=>{d.close()}},tr('Tushunarli','OK','Понятно'));
+  const d=h('dialog',{'aria-label':title,onclose:()=>{d.remove();if(done)done()}},h('form',null,h('h2',null,title),...body,h('div.acts',null,close)));
+  document.body.append(d);d.showModal();close.focus();return d}
+const showNews=(list,done)=>tell(tr('Nima yangi','What’s new','Что нового'),list.flatMap(v=>[h('h3',null,'My Router '+v.version),h('ul',null,...v[lang()].map(t=>h('li',null,t)))]),done);
+
+// ---- Forgotten password ------------------------------------------------------
+const hasSaved=r=>r&&(S.settings.saved||[]).includes(r.id);
+/// Shows the saved password after Windows has checked who is asking.
+async function showPassword(r){if(S.asking)return;S.asking=true;
+  try{const a=await call('savedpassword',{id:r.id});
+    tell(tr(`“${r.name}” paroli`,`Password of “${r.name}”`,`Пароль «${r.name}»`),[facts([[tr('Foydalanuvchi','Username','Имя пользователя'),a.user],[tr('Router paroli','Router password','Пароль роутера'),a.password]])])}
+  catch(k){if(k!=='notallowed')toast(errors(k))}finally{S.asking=false}}
+function forgot(){const r=S.adding?null:current(),d=tell(tr('Parolni unutdingizmi?','Forgot the password?','Забыли пароль?'),[
+  hasSaved(r)&&h('p',null,tr('Bu routerning paroli shu kompyuterda saqlangan. Uni Windows PIN kodi bilan ko‘rishingiz mumkin.','This router’s password is saved on this PC. You can view it with your Windows PIN.','Пароль этого роутера сохранён на этом компьютере. Его можно посмотреть с помощью ПИН-кода Windows.')),
+  hasSaved(r)&&h('div',null,h('button.btn',{type:'button',onclick:()=>{d.close();showPassword(r)}},tr('Parolni ko‘rsatish','Show the password','Показать пароль'))),
+  h('ul',null,...[
+    tr('Routerning orqasidagi yoki tagidagi yorliqqa qarang: login va parol ko‘pincha o‘sha yerda yozilgan.','Look at the label on the back or bottom of the router: the username and password are often printed there.','Посмотрите на наклейку сзади или снизу роутера: логин и пароль часто указаны там.'),
+    tr('My Router boshqa Windows kompyuterda ham ulangan bo‘lsa, parolni o‘sha yerda ko‘ring: Tizim → Parolni ko‘rsatish.','If My Router is signed in on another Windows PC, view the password there: System → Show the password.','Если вход в My Router выполнен на другом компьютере с Windows, посмотрите пароль там: Система → Показать пароль.'),
+    tr('Provayderingizga qo‘ng‘iroq qiling: parolni u o‘zgartirgan bo‘lishi mumkin.','Call your internet provider: they may have changed the password.','Позвоните провайдеру: возможно, пароль изменил он.')].map(t=>h('li',null,t))),
+  note(tr('Reset tugmasi oxirgi chora. U parolni zavod holatiga qaytaradi, lekin Wi-Fi nomi, paroli va provayder sozlamalarini ham o‘chiradi: internet ishlamay qolishi mumkin. Avval provayderdan so‘rang.','The Reset button is the last resort. It restores the factory password but also erases the Wi-Fi name, its password and your provider’s settings, so the internet may stop working. Ask your provider first.','Кнопка Reset — крайняя мера. Она вернёт заводской пароль, но сотрёт имя и пароль Wi-Fi и настройки провайдера: интернет может перестать работать. Сначала спросите провайдера.'))].filter(Boolean))}
 
 // ---- Screens ----------------------------------------------------------------
 const SECTIONS=()=>[['status',tr('Holat','Status','Состояние')],['devices',tr('Qurilmalar','Devices','Устройства')],['wifi','Wi-Fi'],['blocked',tr('Bloklanganlar','Blocked','Заблокированные')],['system',tr('Tizim','System','Система')]];
@@ -329,17 +357,18 @@ function systemScreen(){const pick=(key,opts)=>h('select',{'data-k':key,'aria-la
   return[head(tr('Tizim','System','Система')),
     h('div.card',null,row(tr('Til','Language','Язык'),tr('Dastur tili','Language of this app','Язык приложения'),pick('lang',[['system',tr('Windows kabi','Same as Windows','Как в Windows')],['uz','O‘zbekcha'],['ru','Русский'],['en','English']])),row(tr('Ko‘rinish','Appearance','Оформление'),tr('Och yoki qora rang','Light or dark colours','Светлые или тёмные цвета'),pick('theme',[['system',tr('Windows kabi','Same as Windows','Как в Windows')],['light',tr('Och','Light','Светлое')],['dark',tr('Qora','Dark','Тёмное')]])),updateRow(row)),
     h('h2.group',null,tr('Routerlar','Routers','Роутеры')),
-    h('div.card.rows',null,...S.settings.routers.map(r=>{const cur=r.id===S.settings.current;return h('div.row',null,h('div',null,h('b',null,r.name),h('span.s',null,r.host+' · '+r.user)),cur?h('span.chip.me',null,tr('tanlangan','current','выбран')):[h('button.btn',{onclick:()=>resume(r.id)},tr('Ulanish','Connect','Подключить')),h('button.btn.bad',{onclick:()=>ask({title:tr(`“${r.name}” ro‘yxatdan o‘chirilsinmi?`,`Remove “${r.name}”?`,`Убрать «${r.name}» из списка?`),danger:true,ok:tr('O‘chirish','Remove','Убрать'),body:[h('p',null,tr('Saqlangan paroli ham o‘chadi. Routerning o‘zi o‘zgarmaydi.','Its saved password goes too. The router itself is not changed.','Сохранённый пароль тоже удалится. Сам роутер не изменится.'))],run:async()=>{S.settings=(await call('remove',{id:r.id})).settings},done:tr('Router ro‘yxatdan o‘chirildi.','Router removed.','Роутер убран из списка.')})},tr('O‘chirish','Remove','Убрать'))])})),
+    h('div.card.rows',null,...S.settings.routers.map(r=>{const cur=r.id===S.settings.current;return h('div.row',null,h('div',null,h('b',null,r.name),h('span.s',null,r.host+' · '+r.user)),hasSaved(r)&&h('button.btn',{'data-k':'show'+r.id,onclick:()=>showPassword(r)},tr('Parolni ko‘rsatish','Show the password','Показать пароль')),cur?h('span.chip.me',null,tr('tanlangan','current','выбран')):[h('button.btn',{onclick:()=>resume(r.id)},tr('Ulanish','Connect','Подключить')),h('button.btn.bad',{onclick:()=>ask({title:tr(`“${r.name}” ro‘yxatdan o‘chirilsinmi?`,`Remove “${r.name}”?`,`Убрать «${r.name}» из списка?`),danger:true,ok:tr('O‘chirish','Remove','Убрать'),body:[h('p',null,tr('Saqlangan paroli ham o‘chadi. Routerning o‘zi o‘zgarmaydi.','Its saved password goes too. The router itself is not changed.','Сохранённый пароль тоже удалится. Сам роутер не изменится.'))],run:async()=>{S.settings=(await call('remove',{id:r.id})).settings},done:tr('Router ro‘yxatdan o‘chirildi.','Router removed.','Роутер убран из списка.')})},tr('O‘chirish','Remove','Убрать'))])})),
     h('div.tools',{style:'flex-wrap:wrap'},h('button.btn',{onclick:()=>{S.adding=true;S.error='';draw()}},tr('Router qo‘shish','Add a router','Добавить роутер')),h('button.btn',{onclick:()=>call('site')},tr('Router saytini ochish','Open the router’s site','Открыть сайт роутера')),
       h('button.btn.bad',{onclick:async()=>{S.settings=(await call('signout')).settings;S.live=S.rest=null;S.history=[];S.phase='login';S.section='status';draw()}},tr('Chiqish va parolni o‘chirish','Sign out and forget the password','Выйти и забыть пароль'))),
     h('p',{style:'color:var(--ink2);font-size:12px'},tr('Parol Windows’ning parollar omborida turadi va faqat shu routerga yuboriladi. My Router ','The password is kept in Windows Credential Manager and sent only to this router. My Router ','Пароль хранится в диспетчере учётных данных Windows и отправляется только на этот роутер. My Router ')+S.version)]}
 
 function loginScreen(){const p=S.adding?null:current(),busy=S.phase==='connecting',f=S.form||(S.form={name:p?p.name:S.adding?'':tr('Uy routeri','Home router','Домашний роутер'),host:p?p.host:'192.168.100.1',user:p?p.user:'root',password:''});
-  const field=(k,label,type)=>h('label',null,h('span',null,label),h('input',{type,'data-k':'f'+k,value:f[k],disabled:busy,spellcheck:'false',autocomplete:'off',oninput:e=>{f[k]=e.target.value;S.retry='';if(k==='password')go.disabled=!f.password}}));
+  const field=(k,label,type,wrap=x=>x)=>h('label',null,h('span',null,label),wrap(h('input',{type,'aria-label':label,'data-k':'f'+k,value:f[k],disabled:busy,spellcheck:'false',autocomplete:'off',oninput:e=>{f[k]=e.target.value;S.retry='';if(k==='password')go.disabled=!f.password}})));
   const go=h('button.btn.main',{type:'submit',disabled:busy||!f.password},busy?tr('Ulanmoqda…','Connecting…','Подключение…'):tr('Kirish','Sign in','Войти'));
-  return h('div.login',null,h('form',{onsubmit:e=>{e.preventDefault();if(f.password&&!busy){S.retry='';const a={...f,id:p?p.id:''};f.password='';enter(()=>call('signin',a))}}},
+  return h('div.login',null,h('form',{onsubmit:e=>{e.preventDefault();if(f.password&&!busy){S.retry='';const a={...f,id:p?p.id:''};f.password='';S.eye=false;enter(()=>call('signin',a))}}},
     updateCard(),h('div',null,h('h1',null,S.adding?tr('Router qo‘shish','Add a router','Добавить роутер'):'My Router'),h('p',{style:'margin-top:8px'},tr('Huawei routeringizni kompyuterdan kuzating','See your home Huawei router from this PC','Ваш домашний роутер Huawei на этом компьютере'))),
-    field('name',tr('Nomi','Name','Имя'),'text'),field('host',tr('Router manzili','Router address','Адрес роутера'),'text'),field('user',tr('Foydalanuvchi','Username','Имя пользователя'),'text'),field('password',tr('Router paroli','Router password','Пароль роутера'),'password'),
+    field('name',tr('Nomi','Name','Имя'),'text'),field('host',tr('Router manzili','Router address','Адрес роутера'),'text'),field('user',tr('Foydalanuvchi','Username','Имя пользователя'),'text'),field('password',tr('Router paroli','Router password','Пароль роутера'),'password',i=>withEye(i,S.eye,x=>{S.eye=x})),
+    h('div',{style:'margin-top:-8px'},h('button.linkb',{type:'button','data-k':'forgot',onclick:forgot},tr('Parolni unutdingizmi?','Forgot the password?','Забыли пароль?'))),
     S.error&&S.error!=='start'&&h('p.err',{role:'alert'},errors(S.error)),
     h('div.acts',null,S.adding&&h('button.btn',{type:'button',disabled:busy,onclick:async()=>{S.adding=false;S.error='';S.form=null;const st=await call('state');S.phase=st.connected?'ready':'login';draw()}},tr('Bekor qilish','Cancel','Отмена')),S.retry&&!S.adding&&S.error&&S.error!=='signedout'&&h('button.btn',{type:'button',disabled:busy,onclick:()=>resume(S.retry)},tr('Qayta urinish','Try again','Повторить')),go),
     h('p',{style:'font-size:12px'},tr('Bu Wi-Fi paroli emas, router sozlamalariga kirish paroli. U Windows’ning parollar omborida saqlanadi.','This is the password for the router’s settings, not for Wi-Fi. It is kept in Windows Credential Manager.','Это пароль от настроек роутера, а не от Wi-Fi. Он хранится в диспетчере учётных данных Windows.'))))}
@@ -352,14 +381,14 @@ function shell(){const r=current(),l=S.live,screens={status:statusScreen,devices
     h('main',null,h('div.col',null,updateCard(),S.error&&h('div.card.warn',{role:'alert'},icon('warn'),h('div',null,h('h3',null,errors(S.error)),h('p',null,l?tr('Quyida oxirgi olingan ma’lumot turibdi.','Showing the last data received.','Показаны последние полученные данные.'):'')),h('button.btn',{onclick:loadAll},icon('refresh'),tr('Qayta urinish','Try again','Повторить'))),...screens[S.section]())))}
 
 function draw(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.k,sel=k&&a.type!=='checkbox'&&'selectionStart'in a?[a.selectionStart,a.selectionEnd]:null,m=document.querySelector('main'),top=m?m.scrollTop:0;
-  if(S.phase==='ready'&&!S.adding)S.form=null;
+  if(S.phase==='ready'&&!S.adding){S.form=null;S.eye=false}
   // Leave the page alone while text is selected, so that it can be copied.
   const root=document.getElementById('app');
   if(S.phase==='start'){root.replaceChildren();return}
   const login=S.phase!=='ready'||S.adding;root.replaceChildren(login?loginScreen():shell());
   const m2=document.querySelector('main');if(m2)m2.scrollTop=top;
   const f=k&&[...document.querySelectorAll('[data-k]')].find(e=>e.dataset.k===k);if(f){f.focus({preventScroll:true});if(sel)try{f.setSelectionRange(...sel)}catch{}}
-  else if(login&&S.phase==='login'){const p=document.querySelector('input[type=password]');if(p)p.focus()}}
+  else if(login&&S.phase==='login'){const p=document.querySelector('[data-k=fpassword]');if(p)p.focus()}}
 const selecting=()=>{const x=getSelection();return x&&!x.isCollapsed};
 addEventListener('keydown',e=>{if(e.key==='F5'||(e.ctrlKey&&e.key.toLowerCase()==='r')){e.preventDefault();if(S.phase==='ready'&&!S.adding)loadAll()}});
 addEventListener('contextmenu',e=>{if(!e.target.closest('input,.sel'))e.preventDefault()});

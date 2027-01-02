@@ -1,4 +1,5 @@
 //! Settings (a file in AppData) and router passwords (Windows Credential Manager).
+use crate::router::Error;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, path::PathBuf};
 use windows_sys::Win32::Security::Credentials::*;
@@ -34,6 +35,12 @@ impl Settings {
     }
 }
 
+/// Removes the settings and every saved password.
+pub fn forget() {
+    for r in Settings::load().routers { delete_password(&r.id) }
+    if let Some(d) = file().parent() { let _ = std::fs::remove_dir_all(d); }
+}
+
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 fn target(id: &str) -> Vec<u16> { wide(&format!("My Router/{id}")) }
 
@@ -60,6 +67,21 @@ pub fn load_password(id: &str) -> Option<String> {
     }
 }
 pub fn delete_password(id: &str) { unsafe { CredDeleteW(target(id).as_ptr(), CRED_TYPE_GENERIC, 0); } }
+
+/// Asks for the Windows PIN, fingerprint or face, in front of the given window. Waits for the answer.
+pub fn verify_user(window: isize, reason: &str) -> Result<(), Error> {
+    use windows::{core::{factory, HSTRING}, Security::Credentials::UI::{UserConsentVerificationResult as Answer, UserConsentVerifier}, Win32::{Foundation::HWND, System::WinRT::IUserConsentVerifierInterop}};
+    let ask = || -> windows::core::Result<Answer> {
+        let v = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()?;
+        let job: windows_future::IAsyncOperation<Answer> = unsafe { v.RequestVerificationForWindowAsync(HWND(window as _), &HSTRING::from(reason))? };
+        job.join()
+    };
+    match ask() {
+        Ok(Answer::Verified) => Ok(()),
+        Ok(Answer::DeviceNotPresent | Answer::NotConfiguredForUser | Answer::DisabledByPolicy) => Err(Error::NoPin),
+        _ => Err(Error::NotAllowed),
+    }
+}
 
 #[cfg(test)]
 mod tests {

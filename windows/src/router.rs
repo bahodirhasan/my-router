@@ -6,6 +6,12 @@ use std::{collections::{HashMap, HashSet}, net::Ipv4Addr, time::Duration};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
+    /// No password is saved for that router.
+    NoPassword,
+    /// Windows has no PIN, fingerprint or face to check the user with.
+    NoPin,
+    /// The user did not pass the Windows check, or closed it.
+    NotAllowed,
     /// No answer from that address.
     Unreachable,
     /// The router refused the name or password (or another admin is signed in).
@@ -54,6 +60,9 @@ impl Error {
             Error::NoRoom => "noroom".into(),
             Error::Invalid => "invalid".into(),
             Error::Update => "update".into(),
+            Error::NoPassword => "nopassword".into(),
+            Error::NoPin => "nopin".into(),
+            Error::NotAllowed => "notallowed".into(),
         }
     }
 }

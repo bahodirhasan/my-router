@@ -9,7 +9,7 @@ My Router is a free, open-source desktop app for managing a home **Huawei ONT ro
 | System | File | Requirements |
 |---|---|---|
 | **macOS** | [My-Router.zip](https://github.com/bahodirhasan/my-router/releases/latest/download/My-Router.zip) | macOS 14 or later, Apple Silicon or Intel |
-| **Windows** | [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.5.0/My-Router-Windows.exe) | 64-bit Windows 11, or Windows 10 with WebView2 |
+| **Windows** | [My-Router-Windows.exe](https://github.com/bahodirhasan/my-router/releases/download/windows-v0.6.0/My-Router-Windows.exe) | 64-bit Windows 11, or Windows 10 with WebView2 |
 
 ![My Router widget showing internet status, connected devices, optical signal and temperature](docs/screenshots/tiles-m.png)
 
@@ -25,7 +25,7 @@ Routers from other brands are not supported. If you try another Huawei ONT model
 1. Connect your computer to the router's network by Wi-Fi or cable.
 2. Open the app. It is not signed with a commercial certificate, so the system warns you once:
    - **macOS:** move `My Router.app` to **Applications**, then right-click it and choose **Open**. If it still does not open, go to **System Settings → Privacy & Security → Open Anyway**. If asked about local network access, choose **Allow**.
-   - **Windows:** choose **More info → Run anyway**.
+   - **Windows:** choose **More info → Run anyway**, then **Yes** to install it. The app appears in the Start menu; you can uninstall it in Windows Settings.
 3. Enter the router's address (usually `192.168.100.1`) and its admin login and password. The login is often printed on the router's label.
 
 If the router's web page is open at the same time, the two may sign each other out. The macOS app reconnects by itself.

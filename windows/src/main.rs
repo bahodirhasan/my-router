@@ -1,10 +1,10 @@
 //! My Router for Windows: one window, a page for the screens, and one worker that talks to the router.
 #![windows_subsystem = "windows"]
-use my_router::{net, router::{Error, Router, WlanChange}, store::{self, Profile, Settings}, update};
+use my_router::{install::{self, Place}, net, router::{Error, Router, WlanChange}, store::{self, Profile, Settings}, update};
 use serde_json::{json, Value};
 use std::{sync::{mpsc, Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use tao::{dpi::{LogicalSize, PhysicalPosition}, event::{Event, WindowEvent}, event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
-    platform::windows::{IconExtWindows, WindowBuilderExtWindows}, window::{Icon, Theme, WindowBuilder}};
+    platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows}, window::{Icon, Theme, WindowBuilder}};
 use tray_icon::{menu::{Menu, MenuEvent, MenuItem}, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use wry::{WebContext, WebViewBuilder};
 
@@ -24,7 +24,7 @@ enum ToUi {
 enum Job { Call(String), Quit(mpsc::Sender<()>) }
 
 /// Everything that touches the router or the settings happens here, one call at a time.
-struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi>, update: Arc<Mutex<Update>>, check: mpsc::Sender<()> }
+struct Worker { settings: Settings, router: Option<Router>, ui: EventLoopProxy<ToUi>, window: isize, update: Arc<Mutex<Update>>, check: mpsc::Sender<()> }
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -73,7 +73,12 @@ fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs
 fn text(v: &Value, k: &str) -> String { v[k].as_str().unwrap_or("").trim().to_string() }
 
 impl Worker {
-    fn state(&self) -> Value { json!({ "settings": self.settings, "systemLang": store::system_lang(), "connected": self.router.is_some(), "version": VERSION, "update": self.update.lock().unwrap().json(), "news": news(&self.settings.news), "allNews": news("") }) }
+    fn state(&self) -> Value {
+        let mut settings = json!(self.settings);
+        // For which routers a password is saved; the password itself stays out of the page.
+        settings["saved"] = self.settings.routers.iter().filter(|r| store::load_password(&r.id).is_some()).map(|r| json!(r.id)).collect();
+        json!({ "settings": settings, "systemLang": store::system_lang(), "connected": self.router.is_some(), "version": VERSION, "update": self.update.lock().unwrap().json(), "news": news(&self.settings.news), "allNews": news("") })
+    }
     fn saved(&self, id: &str) -> Option<Profile> { self.settings.routers.iter().find(|r| r.id == id).cloned() }
 
     fn connect(&mut self, mut p: Profile, password: &str) -> Result<Value, Error> {
@@ -122,6 +127,12 @@ impl Worker {
                 if let Some(mut r) = self.router.take() { r.logout() }
                 store::delete_password(&self.settings.current);
                 Ok(self.state())
+            }
+            "savedpassword" => {
+                let p = self.saved(&text(a, "id")).ok_or(Error::NoPassword)?;
+                let password = store::load_password(&p.id).ok_or(Error::NoPassword)?;
+                store::verify_user(self.window, match self.settings.language() { "en" => "Show the saved router password", "ru" => "Показать сохранённый пароль роутера", _ => "Saqlangan router parolini ko‘rsatish" })?;
+                Ok(json!({ "user": p.user, "password": password }))
             }
             "remove" => {
                 let id = text(a, "id");
@@ -228,10 +239,10 @@ fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 
 /// Marks My Router as open. None if it already is; then its window is brought forward.
 fn only_one() -> Option<windows_sys::Win32::Foundation::HANDLE> {
-    use windows_sys::Win32::{Foundation::*, System::Threading::CreateMutexW, UI::WindowsAndMessaging::*};
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    let mark = install::mark();
+    if mark.is_some() { return mark }
     unsafe {
-        let mark = CreateMutexW(std::ptr::null(), 1, wide("MyRouterWindowsApp").as_ptr());
-        if GetLastError() != ERROR_ALREADY_EXISTS { return Some(mark) }
         let h = FindWindowW(std::ptr::null(), wide("My Router").as_ptr());
         if !h.is_null() { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
         None
@@ -244,15 +255,59 @@ fn restart(mark: windows_sys::Win32::Foundation::HANDLE) {
     if let Ok(exe) = std::env::current_exe() { update::start(&exe) }
 }
 
+/// A plain Windows message in the language of Windows. True for Yes, OK and Retry.
+fn say(style: u32, [uz, en, ru]: [&str; 3]) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    let text = match store::system_lang() { "uz" => uz, "ru" => ru, _ => en };
+    matches!(unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("My Router").as_ptr(), style | MB_SETFOREGROUND) }, IDYES | IDOK | IDRETRY)
+}
+/// Ends the open My Router, with the user's help if it is an older version. False if the user gave up.
+fn close_open() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_RETRYCANCEL};
+    while !install::close_open() {
+        if !say(MB_RETRYCANCEL | MB_ICONWARNING, ["My Router hozir ochiq. Soat yonidagi belgisini o‘ng tugma bilan bosib, “Chiqish”ni tanlang, keyin qayta urinib ko‘ring.",
+            "My Router is open. Right-click its icon next to the clock, choose Exit, then try again.", "My Router открыт. Щёлкните правой кнопкой по его значку рядом с часами, выберите «Выход» и повторите."]) { return false }
+    }
+    true
+}
+
+/// The downloaded file was opened: installs the program, or opens the installed one if that is not older.
+fn setup(place: &Place) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_ICONQUESTION, MB_YESNO};
+    let open = || { let _ = std::process::Command::new(place.exe()).spawn(); };
+    let have = place.version();
+    if have.as_deref().and_then(update::numbers) >= update::numbers(VERSION) { return open() }
+    let ask = if have.is_some() { ["O‘rnatilgan My Router yangilansinmi?", "Update the installed My Router?", "Обновить установленный My Router?"] }
+        else { ["My Router bu kompyuterga o‘rnatilsinmi?\n\nU Start menyusida paydo bo‘ladi.", "Install My Router on this computer?\n\nIt will appear in the Start menu.", "Установить My Router на этот компьютер?\n\nОн появится в меню «Пуск»."] };
+    if !say(MB_YESNO | MB_ICONQUESTION, ask) || !close_open() { return }
+    let Ok(me) = std::env::current_exe() else { return };
+    if std::fs::read(&me).and_then(|p| place.install(&p, VERSION)).is_err() {
+        say(MB_ICONERROR, ["My Router’ni o‘rnatib bo‘lmadi.", "My Router could not be installed.", "Не удалось установить My Router."]);
+        return
+    }
+    open();
+    // A version before 0.6.0 that updated itself is still watching this one; its old file goes after it ends.
+    std::thread::sleep(Duration::from_secs(4));
+    update::clean(&me);
+}
+
+/// Settings → Apps → Uninstall.
+fn uninstall(place: &Place) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONQUESTION, MB_YESNO};
+    if !say(MB_YESNO | MB_ICONQUESTION, ["My Router o‘chirilsinmi?\n\nSaqlangan routerlar va parollar ham o‘chadi. Routerning o‘zi o‘zgarmaydi.",
+        "Uninstall My Router?\n\nSaved routers and passwords are removed too. The router itself does not change.", "Удалить My Router?\n\nСохранённые роутеры и пароли тоже будут удалены. Сам роутер не изменится."]) || !close_open() { return }
+    store::forget();
+    // WebView2 lets go of its files a moment after the program ends.
+    for _ in 0..10 { if std::fs::remove_dir_all(data_dir()).is_ok() || !data_dir().exists() { break } std::thread::sleep(Duration::from_millis(500)) }
+    place.unlist();
+    let _ = place.delete_files();
+}
+fn data_dir() -> std::path::PathBuf { std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("My Router") }
+
 /// Says why nothing opens, instead of ending silently.
 fn no_webview() -> ! {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
-    let text = match store::system_lang() {
-        "uz" => "Microsoft Edge WebView2 Runtime topilmadi. Uni Microsoft saytidan o‘rnating.",
-        "ru" => "Не найден Microsoft Edge WebView2 Runtime. Установите его с сайта Microsoft.",
-        _ => "Microsoft Edge WebView2 Runtime was not found. Install it from Microsoft’s site.",
-    };
-    unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("My Router").as_ptr(), MB_ICONERROR); }
+    say(windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR, ["Microsoft Edge WebView2 Runtime topilmadi. Uni Microsoft saytidan o‘rnating.",
+        "Microsoft Edge WebView2 Runtime was not found. Install it from Microsoft’s site.", "Не найден Microsoft Edge WebView2 Runtime. Установите его с сайта Microsoft."]);
     std::process::exit(1)
 }
 
@@ -262,8 +317,16 @@ fn menu_words(lang: &str) -> (&'static str, &'static str) {
 }
 
 fn main() {
+    let place = Place::usual();
+    if std::env::args().nth(1).as_deref() == Some("--uninstall") { return if place.is_here() { uninstall(&place) } }
+    // `cargo run` opens the program without installing it.
+    if !cfg!(debug_assertions) && !place.is_here() { return setup(&place) }
     let Some(mark) = only_one() else { return };
+    // After an update the list of installed apps still has the old version number.
+    if place.is_here() && place.version().as_deref() != Some(VERSION) { let _ = place.register(VERSION); }
     let events = EventLoopBuilder::<ToUi>::with_user_event().build();
+    let p = events.create_proxy();
+    std::thread::spawn(move || { install::wait_for_exit(); let _ = p.send_event(ToUi::Exit); });
     let mut settings = Settings::load();
     // A new user has nothing to compare with; versions before 0.5.0 did not write this down.
     if settings.news.is_empty() { settings.news = if settings.routers.is_empty() { VERSION } else { "0.4.0" }.into() }
@@ -292,11 +355,10 @@ fn main() {
     let found = Arc::new(Mutex::new(Update::default()));
     let (state, p) = (found.clone(), events.create_proxy());
     std::thread::spawn(move || watch_updates(state, asked, p));
-    let worker = Worker { settings, router: None, ui: events.create_proxy(), update: found, check };
+    let worker = Worker { settings, router: None, ui: events.create_proxy(), window: window.hwnd(), update: found, check };
     std::thread::spawn(move || worker.run(queue));
 
-    let data = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("My Router");
-    let mut context = WebContext::new(Some(data));
+    let mut context = WebContext::new(Some(data_dir()));
     let from_page = jobs.clone();
     let view = WebViewBuilder::new_with_web_context(&mut context)
         .with_html(include_str!("ui.html"))
